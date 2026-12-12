@@ -19,15 +19,22 @@
                  {field text} db)
                (assoc :loading? false))})))
 
+(def field->route
+  "Map the database field names used by the UI to the photo-api write routes."
+  {"Rating"           "rating"
+   "Object-Name"      "title"
+   "Caption-Abstract" "caption"})
+
 (rf/reg-event-fx
   :write-iptc
   (fn [{:keys [db]} [_ [pic field text]]]
     ;; (println (str "Path " pic))
-    (let [api-root (rf/subscribe [:api-root])]
+    (let [api-root (rf/subscribe [:api-root])
+          route    (get field->route (name field))]
       {:http-xhrio
        {:method          :get
         :cross-origin    true
-        :uri             (str @api-root "/photos/write/" (name field) "/" pic "/" text)
+        :uri             (str @api-root "/photos/write/" route "/" pic "/" text)
         :format          (ajax/json-request-format)
         :response-format (ajax/json-response-format {:keywords? true})
         :on-success      [:write-iptc-local [pic field text]]
