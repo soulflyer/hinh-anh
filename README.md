@@ -81,7 +81,7 @@ hjkl; nmiop | switch to specified key set
 
 ## Installation
 
-Hinh Anh requires the backend program [photo-api](https://github.com/soulflyer/photo-api) and a working installation of mongo to provide the database containing all the photo details. [metadata-mongo](https://github.com/soulflyer/metadata-mongo) may be useful too, to help automate loading the database with details from your photos.
+Hinh Anh requires the backend program [photo-api](https://github.com/soulflyer/photo-api), which provides the SQLite photo database.
 
 ## Prerequisites
 
