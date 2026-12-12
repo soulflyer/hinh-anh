@@ -56,6 +56,7 @@
                  :panel-2 (if @hide-help
                             pictures-panel
                             [rc/h-split
+                             :style (styles/main)
                              :panel-1 pictures-panel
                              :panel-2 [rc/v-box
                                        :attr {:id "panel-3"}

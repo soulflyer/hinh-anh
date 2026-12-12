@@ -5,7 +5,8 @@
 
 (defn panel
   []
-  (let [keys (rf/subscribe [:current-keys])]
+  (let [keys (rf/subscribe [:current-keys])
+        shortcut-highlight (rf/subscribe [:shortcut-highlight])]
     [rc/v-box
      :attr {:id "help"}
      :size "auto"
@@ -15,6 +16,7 @@
         :justify :start
         :children
         [[rc/label
+          :style {:color @shortcut-highlight}
           :width "60px"
           :label (:key key-entry)]
          [rc/label

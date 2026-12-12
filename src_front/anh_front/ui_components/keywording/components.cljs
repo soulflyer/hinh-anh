@@ -1,6 +1,5 @@
 (ns anh-front.ui-components.keywording.components
   (:require
-    [anh-front.suggestions :as suggestions]
     [anh-front.ui-components.popover.popovers :as popover]
     [re-com.core   :as rc]
     [re-frame.core :as rf]))
@@ -34,13 +33,13 @@
        :on-click #(rf/dispatch [on-click kw])]]]))
 
 (defn add-input
-  [add-function placeholder]
+  [add-function source placeholder]
   (let [header-background (rf/subscribe [:details-header-background])
         textbox-background (rf/subscribe [:details-textbox-background])]
     [rc/box
      :child
      [rc/typeahead
-      :data-source suggestions/keywords
+      :data-source source
       :width "100%"
       :height "1.5em"
       :change-on-blur? true
@@ -63,16 +62,16 @@
              :color   @shortcut-highlight}]))
 
 (defn button-set
-  [button-map add remove on-click on-right-click show-edit name]
+  [button-map add remove on-click on-right-click show-edit suggestions name]
   (let [shortcut-highlight (rf/subscribe [:shortcut-highlight])]
+    (println (str "button set name: " name))
     [rc/scroller
      :h-scroll :off
      :size "none"
      :child
      [rc/v-box
       :children
-      [(let [edit @show-edit
-             buttons (sort (keys @button-map))]
+      [(let [buttons (sort (keys button-map))]
          (for [btn buttons]
            ;; TODO buttons are sorted here to keep buttons in order. Can't rely on them
            ;; staying sorted in button-map even though it works for less than 9 buttons
@@ -80,12 +79,12 @@
            ^{:key (str "button-" name "-" btn)}
            [rc/h-box
             :children
-            [[shortcut (str (get @button-map btn))]
+            [[shortcut (str (get button-map btn))]
              [kw-button btn on-click on-right-click]
-             (if edit
+             (when show-edit
                [delete-button remove btn])]]))
-       (if @show-edit
-         [add-input add (str "Add " name)])]]]))
+       (if show-edit
+         [add-input add suggestions (str "Add " name)])]]]))
 
 (defn footer-buttons
   []

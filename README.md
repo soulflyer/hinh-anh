@@ -117,7 +117,7 @@ Hình Ảnh means image in Vietnamese
 ## Development
 
     jack-in-clj&cljs
-    ./node-modules/.bin/electron app/dev 
+    ./node-modules/.bin/electron app/dev --no-sandbox
     
 ## License
 
