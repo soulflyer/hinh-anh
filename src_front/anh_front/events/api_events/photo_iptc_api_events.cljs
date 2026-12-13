@@ -20,21 +20,29 @@
                (assoc :loading? false))})))
 
 (def field->route
-  "Map the database field names used by the UI to the photo-api write routes."
-  {"Rating"           "rating"
-   "Object-Name"      "title"
-   "Caption-Abstract" "caption"})
+  "Map the database field names used by the UI to the photo-api sub-resource
+  and JSON body key."
+  {"Rating"           [:rating "rating"]
+   "Object-Name"      [:title "title"]
+   "Caption-Abstract" [:caption "caption"]})
+
+(defn- body-value [field text]
+  (if (= field "Rating")
+    (js/parseFloat text)
+    text))
 
 (rf/reg-event-fx
   :write-iptc
   (fn [{:keys [db]} [_ [pic field text]]]
-    ;; (println (str "Path " pic))
-    (let [api-root (rf/subscribe [:api-root])
-          route    (get field->route (name field))]
+    (let [api-root      (rf/subscribe [:api-root])
+          route         (get field->route (name field))
+          sub-resource  (first route)
+          body-key      (second route)]
       {:http-xhrio
-       {:method          :get
+       {:method          :put
         :cross-origin    true
-        :uri             (str @api-root "/photos/write/" route "/" pic "/" text)
+        :uri             (str @api-root "/photos/" pic "/" sub-resource)
+        :params          {(keyword body-key) (body-value field text)}
         :format          (ajax/json-request-format)
         :response-format (ajax/json-response-format {:keywords? true})
         :on-success      [:write-iptc-local [pic field text]]
@@ -44,7 +52,7 @@
 (rf/reg-event-fx
   :write-rating
   (fn [{:keys [db]} [_ [pic rating]]]
-    {:dispatch [:write-iptc [pic "Rating" (str rating)]]}))
+    {:dispatch [:write-iptc [pic "Rating" rating]]}))
 
 (rf/reg-event-fx
   :rating

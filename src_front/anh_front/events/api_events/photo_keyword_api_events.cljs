@@ -2,6 +2,7 @@
   "Events used to add and remove keywords from photos."
   (:require [ajax.core                :as ajax]
             [anh-front.helpers        :as helpers]
+            [cemerick.url             :as url]
             [com.rpl.specter          :as sp]
             [day8.re-frame.http-fx    :as dont-delete-me-or-http-xhrio-will-go-away]
             [re-frame.core            :as rf]))
@@ -26,8 +27,10 @@
   (fn [{:keys [db]} [_ [pic kw]]]
     (let [api-root (rf/subscribe [:api-root])]
       (println (str "Keyword " kw))
-      {:http-xhrio {:method          :get
-                    :uri             (str @api-root "/photos/add/keyword/" kw "/" pic)
+      {:http-xhrio {:method          :put
+                    :uri             (str @api-root "/photos/keywords")
+                    :params          {:keyword kw
+                                      :photos  [(helpers/path->id pic)]}
                     :format          (ajax/json-request-format)
                     :response-format (ajax/json-response-format {:keywords? true})
                     :on-success      [:add-keyword-local [pic kw]]
@@ -39,11 +42,12 @@
   (fn [{:keys [db]} [_ kw]]
     (let [api-root    (rf/subscribe [:api-root])
           photo-paths (rf/subscribe [:selected-pics])
-          photo-ids   (helpers/paths->ids @photo-paths)]
+          photo-ids   (mapv helpers/path->id @photo-paths)]
       (println (str "add-keyword-to-photos " kw " " photo-ids))
-      {:http-xhrio {:method          :get
-                    :uri             (str @api-root
-                                          "/photos/add/keyword/" kw "/" photo-ids)
+      {:http-xhrio {:method          :put
+                    :uri             (str @api-root "/photos/keywords")
+                    :params          {:keyword kw
+                                      :photos  photo-ids}
                     :format          (ajax/json-request-format)
                     :response-format (ajax/json-response-format {:keywords? true})
                     :on-success      [:refresh-pictures]
@@ -53,10 +57,11 @@
   :delete-keyword-from-photos
   (fn [{:keys [db]} [_ kw]]
     (let [photo-paths (rf/subscribe [:selected-pics])
-          photo-ids   (helpers/paths->ids @photo-paths)
+          photo-ids   (mapv helpers/path->id @photo-paths)
           api-root    (rf/subscribe [:api-root])]
-      {:http-xhrio {:method          :get
-                    :uri             (str @api-root "/photos/delete/keyword/" kw "/" photo-ids)
+      {:http-xhrio {:method          :delete
+                    :uri             (str @api-root "/photos/keywords/" (url/url-encode kw))
+                    :params          {:photos photo-ids}
                     :format          (ajax/json-request-format)
                     :response-format (ajax/json-response-format)
                     :on-success      [:refresh-pictures]
@@ -66,12 +71,13 @@
   :delete-keyword-from-photo
   (fn [{:keys [db]} [_ [pic kw]]]
     (let [api-root (rf/subscribe [:api-root])]
-      {:http-xhrio {:method :get
-                    :uri (str @api-root "/photos/delete/keyword/" kw "/" pic)
-                    :format (ajax/json-request-format)
+      {:http-xhrio {:method      :delete
+                    :uri         (str @api-root "/photos/keywords/" (url/url-encode kw))
+                    :params      {:photos [(helpers/path->id pic)]}
+                    :format      (ajax/json-request-format)
                     :response-format (ajax/json-response-format)
-                    :on-success [:delete-keyword-local [pic kw]]
-                    :on-failure [:load-fail "delete keyword"]}})))
+                    :on-success  [:delete-keyword-local [pic kw]]
+                    :on-failure  [:load-fail "delete keyword"]}})))
 
 (rf/reg-event-fx
   :delete-keyword-local

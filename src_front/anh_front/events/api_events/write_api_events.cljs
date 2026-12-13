@@ -1,6 +1,5 @@
 (ns anh-front.events.api-events.write-api-events
   (:require [ajax.core     :as ajax]
-            [cemerick.url  :as url]
             [re-frame.core :as rf]))
 
 (rf/reg-event-fx
@@ -14,11 +13,13 @@
   (fn [{:keys [db]} [_ filename]]
     (let [api-root   (rf/subscribe [:api-root])
           divecentre (rf/subscribe [:dive-centre])
-          selection  (rf/subscribe [:selected-jpegs])
-          pics       (url/url-encode (reduce str (interpose " " @selection)))]
-      {:http-xhrio {:method          :get
+          selection  (rf/subscribe [:selected-jpegs])]
+      {:http-xhrio {:method          :post
                     :cross-origin    true
-                    :uri             (str @api-root "/build/json/" @divecentre "/" filename "/" pics)
+                    :uri             (str @api-root "/build/json")
+                    :params          {:divecentre @divecentre
+                                      :filename   filename
+                                      :files      (vec @selection)}
                     :format          (ajax/json-request-format)
                     :response-format (ajax/json-response-format {:keywords? true})
                     :on-success      [:write-json-response filename]
