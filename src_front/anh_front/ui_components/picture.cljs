@@ -1,5 +1,6 @@
 (ns anh-front.ui-components.picture
   (:require [anh-front.helpers              :as helpers]
+            [anh-front.images               :as images]
             [anh-front.ui-components.styles :as styles]
             [cljs.reader                    :as reader]
             [clojure.string                 :as string]
@@ -8,9 +9,17 @@
 
 (defn panel
   [pic]
-  (let [small-path    (rf/subscribe [:medium-directory])
-        fullsize-path (rf/subscribe [:fullsize-directory])
-        view-fullsize (rf/subscribe [:view-fullsize])
+  (let [preferences   @(rf/subscribe [:preferences])
+        path          (when (seq pic) (helpers/image-path pic))
+        local-src     (when path (images/local-candidate preferences :grid path))
+        local-exists? (if local-src
+                        @(rf/subscribe [:local-image-exists? local-src])
+                        false)
+        choice        (when path
+                        (images/image-choice preferences local-exists? :grid path))
+        pic-path      (:src choice)
+        failed?       (when pic-path
+                        @(rf/subscribe [:image-failed? pic-path]))
         focused-pic   (rf/subscribe [:focused-pic-path])
         border        (rf/subscribe [:picture-border])
         border-sel    (rf/subscribe [:picture-border-focused])
@@ -23,11 +32,6 @@
         focused       (= :pictures @panel-focus)
         version       (get pic "Version")
         id            (get pic "_id")
-        path          (when pic (helpers/image-path pic))
-        pic-path      (str (if @view-fullsize
-                             @fullsize-path
-                             @small-path)
-                           "/" path ".jpg")
         width         (reader/read-string (get pic "Image-Width"))
         height        (reader/read-string (get pic "Image-Height"))
         pic-width     (if (< height width)
@@ -63,10 +67,23 @@
                            (helpers/stars (get pic "Rating"))]]]]
                 [rc/box
                  :child
-                 [:img
-                  {:src   pic-path
-                   :style {:margin "auto"}
-                   :width pic-width}]]
+                 (if failed?
+                   [:div {:style {:margin          "auto"
+                                  :width           pic-width
+                                  :height          "140px"
+                                  :display         "flex"
+                                  :align-items     "center"
+                                  :justify-content "center"
+                                  :background      "#1a1a1a"
+                                  :color           "#777777"
+                                  :font-size       "0.8em"}}
+                    "image not available"]
+                   [:img
+                    {:src   pic-path
+                     :style {:margin "auto"}
+                     :width pic-width
+                     :on-error (fn [_]
+                                 (rf/dispatch (images/error-event choice)))}])]
                 [rc/scroller
                  :child
                  [:p (string/join ", " (get pic "Keywords"))]]])]]))

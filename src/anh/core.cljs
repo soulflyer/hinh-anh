@@ -64,6 +64,15 @@
     (.join path (.getPath app "userData") "photo-api.log")
     (.resolve path (js* "__dirname") "../../../log/photo-api.log")))
 
+(defn preload-path
+  "The preload script that exposes local file existence to the renderer.
+
+  `__dirname` is the compiled main file's directory (app/dev/js or
+  app/prod/js), so the script sits one level up in both dev and packaged
+  builds."
+  []
+  (.resolve path (js* "__dirname") ".." "preload.js"))
+
 
 ;;; ---------------------------------------------------------------------------
 ;;; Probes
@@ -358,7 +367,14 @@
       (.on app "ready"
            (fn []
              ;; TODO check if autoHideMenuBar does anything. I think setMenuBarVisibility is what removes the menu
-             (reset! win (BrowserWindow. (clj->js {:width 2400 :height 1400 :autoHideMenuBar true})))
+             (reset! win (BrowserWindow.
+                           (clj->js {:width 2400 :height 1400 :autoHideMenuBar true
+                                     :webPreferences {:preload (preload-path)
+                                                      :contextIsolation true
+                                                      :nodeIntegration false
+                                                      ;; The preload needs Node to check
+                                                      ;; local files.
+                                                      :sandbox false}})))
              (.setMenuBarVisibility @win "false")
              (.on @win "closed" (fn [] (reset! win nil)))
 

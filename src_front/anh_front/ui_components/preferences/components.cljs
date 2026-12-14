@@ -51,6 +51,27 @@
        :model field-contents
        :on-change #(rf/dispatch [on-change %])]]]))
 
+(defn choice-pref
+  [label field on-change choices]
+  (let [header-background (rf/subscribe [:details-header-background])
+        field-contents    (rf/subscribe [field])]
+    [rc/v-box
+     :style {:width "100%"
+             :background @header-background
+             :border-radius "4px"
+             :margin-bottom "5px"}
+     :children
+     [[rc/label
+       :style {:font-size "0.75em"
+               :padding-left "3px"}
+       :label label]
+      [rc/single-dropdown
+       :width "100%"
+       :style {:padding "0px 2px 2px 2px"}
+       :choices choices
+       :model @field-contents
+       :on-change #(rf/dispatch [on-change %])]]]))
+
 (defn number-pref
   [label field on-change range & range-start]
   (let [start              (or range-start 0)

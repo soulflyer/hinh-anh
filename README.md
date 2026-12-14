@@ -101,6 +101,25 @@ If the API cannot be started, the UI still opens with a banner explaining why
 and showing the log file that received the server's output. A packaged app
 expects `photo-api.jar` alongside its resources and needs a JRE on the machine.
 
+### Local and online photos
+
+The "Photo source" preference controls where pictures are read from:
+
+- **Local only** (default) – the published folders on disk, as before.
+- **Automatic** – use a local copy when it exists, otherwise the online copy.
+- **Online only** – always the online copy.
+
+Online photos live at
+`https://soulflyer.co.uk/photos/<small|medium|large>/<year>/<month>/<project>/<photo>.jpg`
+(the address is configurable). There is no online `fullsize`, so "view
+masters" shows the `large` copy. The grid requests the `small` copy by default;
+switch "Online grid size" to `medium` for sharper cells.
+
+Automatic mode checks for local files through a small Electron preload. When
+the front end runs outside Electron (for example through figwheel in a
+browser), it starts with the local URLs and falls back online if they fail to
+load.
+
 ## Prerequisites
 
 Hình Ảnh makes some assumptions about the way photos are arranged.

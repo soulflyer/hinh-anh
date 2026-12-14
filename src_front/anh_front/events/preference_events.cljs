@@ -1,11 +1,31 @@
 (ns anh-front.events.preference-events
-  (:require [anh-front.db  :as db]
-            [re-frame.core :as rf]))
+  (:require [anh-front.db      :as db]
+            [anh-front.helpers :as helpers]
+            [re-frame.core     :as rf]))
 
 (rf/reg-event-db
   :set-api-root
   (fn [db [_ api-root]]
     (assoc-in db [:preferences :api-root] api-root)))
+
+(rf/reg-event-fx
+  :set-image-source
+  (fn [{:keys [db]} [_ source]]
+    (let [source (keyword source)
+          paths  (keep helpers/image-path (get-in db [:picture-list :pictures]))]
+      {:db       (assoc-in db [:preferences :image-source] source)
+       ;; Recheck local copies now that auto may need them.
+       :dispatch [:detect-local-images paths]})))
+
+(rf/reg-event-db
+  :set-remote-photos-root
+  (fn [db [_ root]]
+    (assoc-in db [:preferences :remote-photos-root] root)))
+
+(rf/reg-event-db
+  :set-remote-grid-size
+  (fn [db [_ size]]
+    (assoc-in db [:preferences :remote-grid-size] (keyword size))))
 
 (rf/reg-event-db
   :set-dive-centre

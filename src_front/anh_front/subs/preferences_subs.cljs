@@ -63,6 +63,27 @@
     (:api-root preferences)))
 
 (rf/reg-sub
+  :image-source
+  (fn [_ _]
+    (rf/subscribe [:preferences]))
+  (fn [preferences _]
+    (or (:image-source preferences) :local)))
+
+(rf/reg-sub
+  :remote-photos-root
+  (fn [_ _]
+    (rf/subscribe [:preferences]))
+  (fn [preferences _]
+    (:remote-photos-root preferences)))
+
+(rf/reg-sub
+  :remote-grid-size
+  (fn [_ _]
+    (rf/subscribe [:preferences]))
+  (fn [preferences _]
+    (or (:remote-grid-size preferences) :small)))
+
+(rf/reg-sub
   :dive-centre
   (fn [_ _]
     (rf/subscribe [:preferences]))

@@ -30,14 +30,18 @@
   :load-preferences
   [(rf/inject-cofx :store)]
   (fn [{:keys [db store]} _]
-    {:db (assoc db :preferences (:preferences store))}))
+    {:db (assoc db :preferences
+                (merge (:preferences db/default-db)
+                       (:preferences store)))}))
 
 (rf/reg-event-db
   ::initialize-db
   (fn [_ _]
     (println "Initialize db")
-    (if (:preferences (store/<-store :anh))
-      (assoc db/default-db :preferences (:preferences (store/<-store :anh)))
+    (if-let [stored (:preferences (store/<-store :anh))]
+      ;; Merge rather than replace so preferences added since the user last
+      ;; saved still get their defaults.
+      (update db/default-db :preferences #(merge % stored))
       db/default-db)))
 
 (rf/reg-event-db

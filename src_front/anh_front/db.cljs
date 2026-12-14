@@ -5,6 +5,8 @@
   {:name                    "Projects"
    :picture-list            {:pictures [{}] :focus "" :selected []}
    :error                   "All is well."
+   :local-images            {}
+   :failed-images           #{}
    :api-status              :ok
    :api-error-message       ""
    :api-log-path            ""
@@ -34,6 +36,9 @@
 
    :preferences
    {:api-root              "http://localhost:31001/api"
+    :image-source          :local
+    :remote-photos-root    "https://soulflyer.co.uk/photos"
+    :remote-grid-size      :small
     :show-empty-exif       false
     :last-project          []
     :screen-split          15
