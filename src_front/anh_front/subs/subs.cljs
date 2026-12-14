@@ -13,6 +13,26 @@
     (:error db)))
 
 (rf/reg-sub
+  :api-status
+  (fn [db _]
+    (:api-status db)))
+
+(rf/reg-sub
+  :api-error-message
+  (fn [db _]
+    (:api-error-message db)))
+
+(rf/reg-sub
+  :api-log-path
+  (fn [db _]
+    (:api-log-path db)))
+
+(rf/reg-sub
+  :api-retry-failed
+  (fn [db _]
+    (:api-retry-failed db)))
+
+(rf/reg-sub
   :loading?
   (fn [db _]
     (or (:loading? db)

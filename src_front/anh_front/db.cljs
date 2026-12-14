@@ -5,6 +5,10 @@
   {:name                    "Projects"
    :picture-list            {:pictures [{}] :focus "" :selected []}
    :error                   "All is well."
+   :api-status              :ok
+   :api-error-message       ""
+   :api-log-path            ""
+   :api-retry-failed        false
    :panel-focus             :left
    :panel-focus-list        [:left :pictures]
    :left-panel-list         [:projects :details :keywording :keywords :preferences]

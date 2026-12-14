@@ -1,5 +1,6 @@
 (ns anh-front.ui-components.main
   (:require
+    [anh-front.ui-components.api-banner       :as api-banner]
     [anh-front.ui-components.details.core     :as details]
     [anh-front.ui-components.footer           :as footer]
     [anh-front.ui-components.help             :as help]
@@ -30,7 +31,9 @@
                              :children [[pictures/panel]]]]
     [rc/v-box
      :height "100vh"
-     :children [;; TODO make the splitter optional for a photo only display
+     :children [;; shown when photo-api could not be started or has stopped
+                [api-banner/panel]
+                ;; TODO make the splitter optional for a photo only display
                 [rc/h-split
                  :style (styles/main)
                  :size "auto"

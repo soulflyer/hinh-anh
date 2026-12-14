@@ -65,9 +65,11 @@
    "run-figwheel"  ["trampoline" "figwheel" "dev-front"]
    ;; electron packager for production
    "uberapp-osx"   ["shell" "electron-packager" "./app/prod" "anh"
-                    "--platform=darwin" "--arch=x64" "--electron-version=1.6.6"]
+                    "--platform=darwin" "--arch=x64" "--electron-version=1.6.6"
+                    "--extra-resource=../photo-api/target/uberjar/photo-api.jar"]
    "uberapp-linux" ["shell" "electron-packager" "./app/prod" "anh"
-                    "--platform=linux" "--arch=x64" "--electron-version=1.6.6"]}
+                    "--platform=linux" "--arch=x64" "--electron-version=1.6.6"
+                    "--extra-resource=../photo-api/target/uberjar/photo-api.jar"]}
 
   :cljsbuild
   {:builds

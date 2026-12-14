@@ -83,6 +83,24 @@ hjkl; nmiop | switch to specified key set
 
 Hinh Anh requires the backend program [photo-api](https://github.com/soulflyer/photo-api), which provides the SQLite photo database.
 
+### Starting the API
+
+Hình Ảnh starts photo-api itself and stops it on exit, so normal use is a
+single command. The jar is expected at
+`~/Code/Clojure/photo-api/target/uberjar/photo-api.jar`; build it with
+`lein uberjar` in the photo-api repository.
+
+- `PHOTO_API_JAR=/path/to/photo-api.jar` overrides the jar location.
+- `JAVA_BIN=/path/to/java` overrides the JVM command.
+- If a healthy photo-api is already listening on port 31001, it is reused and
+  left running when Hình Ảnh exits.
+- `ANH_NO_API=1` stops Hình Ảnh from starting or checking the API at all, for
+  example when running it from a REPL on the development port.
+
+If the API cannot be started, the UI still opens with a banner explaining why
+and showing the log file that received the server's output. A packaged app
+expects `photo-api.jar` alongside its resources and needs a JRE on the machine.
+
 ## Prerequisites
 
 Hình Ảnh makes some assumptions about the way photos are arranged.

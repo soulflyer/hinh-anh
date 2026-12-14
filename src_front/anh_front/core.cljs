@@ -48,15 +48,36 @@
   (reagent/render [main/panel]
                   (.getElementById js/document "app")))
 
+(defn- query-param [k]
+  (let [search (.-search (.-location js/window))
+        match  (re-find (re-pattern (str "[?&]" k "=([^&]*)")) search)]
+    (when match
+      (js/decodeURIComponent (second match)))))
+
+(defn- clear-query-string!
+  "Remove the startup query string so a Retry reload initialises normally."
+  []
+  (let [location (.-location js/window)]
+    (try
+      (.replaceState (.-history js/window) nil "" (.-pathname location))
+      (catch :default _ nil))))
+
 (defn ^:export init
   []
   (rf/dispatch-sync [::events/initialize-db])
   (rf/dispatch [::rp/add-keyboard-event-listener "keydown"])
   (dev-setup)
-  (rf/dispatch [:request-projects])
-  (rf/dispatch [:open-last-visited-project])
-  (rf/dispatch [:load-keyword-tree])
-  (rf/dispatch [:load-keyword-list])
+  (if-let [api-error (query-param "api-error")]
+    ;; The main process could not start photo-api. Show the banner and skip
+    ;; the initial API calls, which would only fail one after another.
+    (do
+      (rf/dispatch-sync [:api-startup-failed api-error (or (query-param "api-log") "")])
+      (clear-query-string!))
+    (do
+      (rf/dispatch [:request-projects])
+      (rf/dispatch [:open-last-visited-project])
+      (rf/dispatch [:load-keyword-tree])
+      (rf/dispatch [:load-keyword-list])))
   (mount-root))
 
 (defn ^:export speak

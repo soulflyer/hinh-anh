@@ -46,6 +46,18 @@
     (assoc db :error message)))
 
 (rf/reg-event-db
+  :api-startup-failed
+  (fn [db [_ message log-path]]
+    (assoc db :api-status :error
+              :api-error-message message
+              :api-log-path log-path)))
+
+(rf/reg-event-db
+  :api-retry-failed
+  (fn [db _]
+    (assoc db :api-retry-failed true)))
+
+(rf/reg-event-db
   :say-hello
   (fn [db [_ who]]
     ;; (js/alert (str "hello " who))
