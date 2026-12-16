@@ -36,7 +36,7 @@
   (fn [{:keys [db]} [_ [pic field text]]]
     (let [api-root      (rf/subscribe [:api-root])
           route         (get field->route (name field))
-          sub-resource  (first route)
+          sub-resource  (name (first route))
           body-key      (second route)]
       {:http-xhrio
        {:method          :put
