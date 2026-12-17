@@ -8,6 +8,11 @@
     (:name db)))
 
 (rf/reg-sub
+  :read-only?
+  (fn [db _]
+    (:read-only? db)))
+
+(rf/reg-sub
   :error
   (fn [db _]
     (:error db)))

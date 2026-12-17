@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+mkdir -p gallery/js gallery/css gallery/fonts
+cp app/dev/css/* gallery/css/
+cp -R app/dev/fonts/. gallery/fonts/
+cp app/prod/js/jquery.min.js gallery/js/jquery.min.js
+cp app/public/index.html gallery/index.html
+
+# gallery/data is produced by the photo-api exporter and must not be deleted.

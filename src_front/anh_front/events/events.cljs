@@ -1,6 +1,6 @@
 (ns anh-front.events.events
   (:require [akiroz.re-frame.storage :as store]
-            [anh-front.db :as db]
+            [anh-front.private-db :as db]
             [re-frame.core :as rf]))
 
 (rf/reg-fx

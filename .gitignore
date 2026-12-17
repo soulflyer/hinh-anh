@@ -29,3 +29,8 @@ wtf
 .clj-kondo
 log/
 /.lsp/
+gallery/js
+gallery/css
+gallery/fonts
+gallery/index.html
+gallery/data

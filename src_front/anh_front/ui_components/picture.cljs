@@ -36,7 +36,8 @@
         height        (reader/read-string (get pic "Image-Height"))
         pic-width     (if (< height width)
                         "100%"
-                        (str (int (* 100 (/ width height))) "%"))]
+                        (str (int (* 100 (/ width height))) "%"))
+        rating        (get pic "Rating")]
     ;; ^{:key (get pic "_id")}
     [rc/box
      :attr {:id       path
@@ -62,9 +63,10 @@
                  :children
                  [[rc/box
                    :child [:p version]]
-                  [rc/box
-                   :child [:p {:style {:color "#807020"}}
-                           (helpers/stars (get pic "Rating"))]]]]
+                  (when (some? rating)
+                    [rc/box
+                     :child [:p {:style {:color "#807020"}}
+                             (helpers/stars rating)]])]]
                 [rc/box
                  :child
                  (if failed?
@@ -80,6 +82,8 @@
                     "image not available"]
                    [:img
                     {:src   pic-path
+                     :loading "lazy"
+                     :decoding "async"
                      :style {:margin "auto"}
                      :width pic-width
                      :on-error (fn [_]

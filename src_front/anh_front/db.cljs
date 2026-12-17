@@ -1,8 +1,10 @@
 (ns anh-front.db)
 
 (def default-db
-  "This is usually ignored, the values are read from local storage. Delete .config/anh/Local Storage to force a re-read"
+  "Safe shared defaults. Private settings live in anh-front.private-db so they
+  are never pulled into the public bundle."
   {:name                    "Projects"
+   :read-only?              false
    :picture-list            {:pictures [{}] :focus "" :selected []}
    :error                   "All is well."
    :local-images            {}
@@ -35,7 +37,7 @@
    :picture-filter-stars   0
 
    :preferences
-   {:api-root              "http://localhost:31001/api"
+   {:api-root              ""
     :image-source          :local
     :remote-photos-root    "https://soulflyer.co.uk/photos"
     :remote-grid-size      :small
@@ -44,9 +46,9 @@
     :screen-split          15
     :help-split            90
     :hide-help             true
-    :fullsize-directory    "/home/iain/Pictures/Published/fullsize"
-    :medium-directory      "/home/iain/Pictures/Published/medium"
-    :large-directory       "/home/iain/Pictures/Published/large"
+    :fullsize-directory    ""
+    :medium-directory      ""
+    :large-directory       ""
     :view-fullsize         false
     ;; This vector specifies the writeable fields in the details panel
     :iptc-fields           [[:Object-Name "Title" 1]
@@ -57,30 +59,11 @@
     :picture-border-width  "1px"
     :hide-footer           false
     :keyword-set           []
-    :keyword-sets          [{:name "Tools"
-                             :keywords ["dovetail gauge" "kerfing plane"]}
-                            {:name "Wood"
-                             :keywords ["Plank" "dao" "rosewood"]}
-                            {:name "Paper"
-                             :keywords ["Blackboard" "disassembly" "origami-crane" "origami-millipede" "painting"]}
-                            {:name "Elements"
-                             :keywords ["rainbow"]}
-                            {:name "Saigon"
-                             :keywords ["Bui Vien" "Couroupita guianensis" "Nelumbo nucifera" "Plumeria obtusa" "Quang Duc" "Saigon" "Station" "TNR" "Train"]}
-                            {:name "Plants"
-                             :keywords ["Carica papaya" "Couroupita guianensis" "Mimosa pigra" "Nelumbo nucifera" "Passifloraceae" "Plumeria obtusa"]}
-                            {:name "Animals"
-                             :keywords ["Lizards" "gecko"]}
-                            {:name "people"
-                             :keywords ["Nhâm" "Pen" "me"]}
-                            {:name "Bugs"
-                             :keywords ["Unidentified Coleoptera" "Unidentified Hexapoda" "salticidae (jumping Spiders)" "unidentified Hymenoptera"]}
-                            {:name "surface"
-                             :keywords ["entry" "under" "over" "under-over" "boat" "ladder" "rope"]}]
-    :favorite-keywords     "people"
-    :keyword-shortcuts     "asdfgzxcvbty"
-    :keyword-set-shortcuts "hjkl;nm,.iop"
-    :dive-centre           "Sailing Club"
+    :keyword-sets          []
+    :favorite-keywords     ""
+    :keyword-shortcuts     ""
+    :keyword-set-shortcuts ""
+    :dive-centre           ""
     :colours
     {:picture-text-colour        "#9e9e9e"
      :pictures-background        "#262626"

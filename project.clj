@@ -35,7 +35,8 @@
                   "app/dev/js/cljsbuild-main.js" "app/dev/js/front.js"
                   "app/prod/js/cljsbuild-main.js" "app/prod/js/front.js"
                   "app/dev/js/out_main" "app/dev/js/out_front"
-                  "app/prod/js/out_main" "app/prod/js/out_front"]
+                  "app/prod/js/out_main" "app/prod/js/out_front"
+                  "gallery/js/gallery.js" "gallery/js/out_public"]
   :source-paths ["src_tools" "src_front"]
   :hooks [leiningen.cljsbuild]
   :aliases
@@ -57,6 +58,9 @@
                     ["shell" "touch" "./src_front/anh_front/core.cljs"]
                     ["cljsbuild" "once" "dev-main"]
                     ["cljsbuild" "once" "dev-front"]]
+   "build-gallery" ["do"
+                    ["cljsbuild" "once" "public"]
+                    ["shell" "bin/build-gallery"]]
    "build-externs" ["do"
                     ["externs" "dev-main" "app/dev/js/externs.js"]
                     ["externs" "dev-front" "app/dev/js/externs_front.js"]
@@ -124,6 +128,20 @@
                            :optimizations :simple
                            :pretty-print true
                            :output-wrapper true}}
+
+    :public {:source-paths ["src_front" "src_public"]
+             :incremental true
+             :jar true
+             :assert true
+             :compiler {:output-to "gallery/js/gallery.js"
+                        :output-dir "gallery/js/out_public"
+                        :optimizations :simple
+                        :pretty-print false
+                        :output-wrapper true
+                        :elide-asserts true
+                        :warnings true
+                        :externs ["app/prod/js/externs_front.js"]
+                        :main "anh-public.core"}}
 
     :prod-front {:source-paths ["src_front"]
                  :incremental true
