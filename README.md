@@ -99,7 +99,52 @@ single command. The jar is expected at
 
 If the API cannot be started, the UI still opens with a banner explaining why
 and showing the log file that received the server's output. A packaged app
-expects `photo-api.jar` alongside its resources and needs a JRE on the machine.
+bundles `photo-api.jar` and its own Java runtime.
+
+### Installing the desktop app
+
+Build the package on the platform it runs on, then install it like any other
+desktop app.
+
+On Linux, `bin/package-app linux` produces
+`dist/hinh-anh-<version>-x86_64.AppImage` and
+`dist/hinh-anh_<version>_amd64.deb` (architecture matches the build host). To
+install the Debian package:
+
+        sudo apt install ./dist/hinh-anh_*_amd64.deb
+
+or run the AppImage directly. The `.deb` adds a normal "Hình Ảnh" entry in the
+desktop application menu; the AppImage embeds a desktop file and icon for
+integration tools. Both include the bundled photo-api and Java runtime.
+
+On an Apple Silicon Mac, build the arm64 DMG on that Mac:
+
+        bin/package-app mac
+
+then open `dist/hinh-anh-<version>-arm64.dmg` and drag "Hình Ảnh" into
+Applications. The build is unsigned: on first launch, right-click the app and
+choose **Open**. If macOS still quarantines it, remove the attribute with
+`xattr -dr com.apple.quarantine "/Applications/Hình Ảnh.app"`.
+
+### Building the installers
+
+Prerequisites: the Node dependencies (`npm install`), Leiningen, and a built
+photo-api uberjar (`lein uberjar` in the photo-api repository, or set
+`PHOTO_API_JAR`). Build Linux packages on Linux and the Mac DMG on macOS:
+
+        bin/package-app linux   # AppImage + .deb in dist/
+        bin/package-app mac     # Apple Silicon DMG in dist/
+
+Pass `--skip-ui-build` to reuse existing `app/prod/js/` production bundles.
+The script downloads a Temurin JRE (cached under `build/cache/jre/`) and places
+`photo-api.jar` and the runtime in the app's `resources/`. Packaged builds
+therefore do not need Java or photo-api installed separately; `JAVA_BIN` and
+`PHOTO_API_JAR` can still override them.
+
+The default local photo folders resolve at runtime from the current user's
+home directory as `~/Pictures/Published/{fullsize,medium,large}`; the API
+database remains `~/Pictures/photos.db`. Generated `build/` and `dist/` output
+is ignored by git.
 
 ### Local and online photos
 

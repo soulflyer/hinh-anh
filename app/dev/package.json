@@ -1,5 +1,14 @@
 {
   "name": "anh",
   "version": "0.1.0",
+  "description": "Hình Ảnh photo management and keywording",
+  "author": "Iain Wood <iain@soulflyer.co.uk>",
+  "license": "MIT",
+  "homepage": "https://github.com/soulflyer/hinh-anh",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/soulflyer/hinh-anh.git"
+  },
+  "desktopName": "hinh-anh.desktop",
   "main": "js/main.js"
 }

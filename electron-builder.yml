@@ -1,0 +1,51 @@
+appId: uk.co.soulflyer.hinhanh
+productName: Hình Ảnh
+copyright: Copyright © 2026 Iain Wood
+
+directories:
+  app: build/app
+  output: dist
+  buildResources: resources
+
+electronVersion: 19.1.9
+asar: true
+
+files:
+  - "**/*"
+
+extraResources:
+  - from: build/extra-resources/photo-api.jar
+    to: photo-api.jar
+  - from: build/extra-resources/runtime
+    to: runtime
+
+linux:
+  target:
+    - AppImage
+    - deb
+  executableName: hinh-anh
+  icon: anh.png
+  category: Graphics
+  synopsis: Photo management and keywording
+  description: Hình Ảnh photo management and keywording application
+  syncDesktopName: true
+  maintainer: Iain Wood <iain@soulflyer.co.uk>
+  vendor: Soulflyer
+
+appImage:
+  artifactName: hinh-anh-${version}-${arch}.${ext}
+
+deb:
+  packageName: hinh-anh
+  artifactName: hinh-anh_${version}_${arch}.${ext}
+
+mac:
+  target:
+    - dmg
+  icon: anh.icns
+  category: public.app-category.photography
+  identity: null
+
+dmg:
+  title: Hình Ảnh ${version}
+  artifactName: hinh-anh-${version}-${arch}.${ext}

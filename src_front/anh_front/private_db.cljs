@@ -1,7 +1,8 @@
 (ns anh-front.private-db
   "Private desktop-app defaults. Kept separate from anh-front.db so the public
   bundle never contains local paths, private keyword sets or the local API URL."
-  (:require [anh-front.db :as db]))
+  (:require [anh-front.db :as db]
+            [anh-front.images :as images]))
 
 (def default-db
   (update db/default-db :preferences merge
@@ -14,9 +15,9 @@
            :screen-split          15
            :help-split            90
            :hide-help             true
-           :fullsize-directory    "/home/iain/Pictures/Published/fullsize"
-           :medium-directory      "/home/iain/Pictures/Published/medium"
-           :large-directory       "/home/iain/Pictures/Published/large"
+           :fullsize-directory    (images/expand-home "~/Pictures/Published/fullsize")
+           :medium-directory      (images/expand-home "~/Pictures/Published/medium")
+           :large-directory       (images/expand-home "~/Pictures/Published/large")
            :view-fullsize         false
            :iptc-fields           [[:Object-Name "Title" 1]
                                    [:Caption-Abstract "Caption" 3]]

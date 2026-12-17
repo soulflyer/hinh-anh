@@ -30,6 +30,28 @@
       (catch :default _ false))
     true))
 
+(defn home-dir
+  "The current user's home directory, exposed by the Electron preload."
+  []
+  (try
+    (when-let [bridge (bridge)]
+      (let [home (aget bridge "homeDir")]
+        (when (and (string? home) (not (string/blank? home)))
+          home)))
+    (catch :default _ nil)))
+
+(defn expand-home
+  "Expand a leading ~ in a directory using the Electron preload's home
+  directory when available. Returns the directory unchanged otherwise."
+  [directory]
+  (if (and (string? directory)
+           (or (= directory "~")
+               (string/starts-with? directory "~/")))
+    (if-let [home (home-dir)]
+      (str home (subs directory 1))
+      directory)
+    directory))
+
 (defn- encode-path
   "Encode each segment of a year/month/project/version path for a URL."
   [image-path]
@@ -39,7 +61,7 @@
 
 (defn local-url
   [directory image-path]
-  (str directory "/" image-path ".jpg"))
+  (str (expand-home directory) "/" image-path ".jpg"))
 
 (defn remote-url
   [root size image-path]

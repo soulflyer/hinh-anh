@@ -50,7 +50,13 @@
                "target" "uberjar" "photo-api.jar"))))
 
 (defn java-bin []
-  (or (getenv "JAVA_BIN") "java"))
+  (or (getenv "JAVA_BIN")
+      (when (.-isPackaged app)
+        (let [bundled (path.join (.-resourcesPath nodejs/process)
+                                 "runtime" "bin" "java")]
+          (when (.existsSync fs bundled)
+            bundled)))
+      "java"))
 
 (defn auto-start-disabled?
   "ANH_NO_API=1 keeps the old workflow of starting photo-api yourself, for
