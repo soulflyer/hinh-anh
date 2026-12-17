@@ -134,10 +134,16 @@ needs no API process or server-side code. The export excludes `People`,
           --out ~/Code/Clojure/hinh-anh/gallery/data \
           --policy resources/public-policy.edn
 
-2. Build the viewer assets (run again whenever the viewer code changes):
+2. Build the viewer assets (run again whenever the viewer code or exported
+   data changes):
 
         cd ~/Code/Clojure/hinh-anh
         lein build-gallery
+
+   This also writes `gallery/js/file-data.js`, a JavaScript wrapper around the
+   exported JSON, so `gallery/index.html` can be opened directly from disk.
+   Browsers block XHR to `file://` URLs, so the viewer uses this bundle in that
+   case. Serving over HTTP is still the recommended way to preview the gallery.
 
 3. Serve the project directory locally and open
    `http://127.0.0.1:8000/gallery/`:

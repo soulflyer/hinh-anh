@@ -15,6 +15,18 @@
       <p>Loading...</p>
     </div>
     <script type="text/javascript" src="js/gallery.js" charset="utf-8"></script>
-    <script>anh_public.core.init()</script>
+    <script>
+      if (location.protocol === "file:") {
+        // Browsers block XHR to file:// URLs, so load a JS wrapper containing
+        // the exported JSON when the gallery is opened directly from disk.
+        var s = document.createElement("script");
+        s.src = "js/file-data.js";
+        s.onload = function () { anh_public.core.init(); };
+        s.onerror = function () { anh_public.core.init(); };
+        document.head.appendChild(s);
+      } else {
+        anh_public.core.init();
+      }
+    </script>
   </body>
 </html>

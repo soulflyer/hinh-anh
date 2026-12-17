@@ -9,4 +9,31 @@ cp -R app/dev/fonts/. gallery/fonts/
 cp app/prod/js/jquery.min.js gallery/js/jquery.min.js
 cp app/public/index.html gallery/index.html
 
+# Browsers block XHR to file:// URLs. Generate a JS wrapper around the exported
+# JSON so gallery/index.html also works when opened directly from disk.
+if [ -d gallery/data ]; then
+  python3 - <<'PY'
+import json
+import os
+
+root = "gallery/data"
+files = []
+for dirpath, _dirnames, filenames in os.walk(root):
+    for name in filenames:
+        if name.endswith(".json"):
+            full = os.path.join(dirpath, name)
+            rel = os.path.relpath(full, root).replace(os.sep, "/")
+            files.append((rel, full))
+
+with open("gallery/js/file-data.js", "w", encoding="utf-8") as out:
+    out.write("window.__ANH_PUBLIC_DATA = {\n")
+    for index, (rel, full) in enumerate(sorted(files)):
+        with open(full, encoding="utf-8") as inp:
+            data = inp.read().strip()
+        out.write(json.dumps(rel) + ": " + data)
+        out.write(",\n" if index < len(files) - 1 else "\n")
+    out.write("};\n")
+PY
+fi
+
 # gallery/data is produced by the photo-api exporter and must not be deleted.
