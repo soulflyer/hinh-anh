@@ -79,6 +79,17 @@
   []
   (.resolve path (js* "__dirname") ".." "preload.js"))
 
+(defn window-icon-path
+  "The icon Linux uses for the application window and task manager.
+
+  Packaged builds ship it beside the other resources. Development uses the
+  icon from the repository."
+  []
+  (if (.-isPackaged app)
+    (.join path (.-resourcesPath nodejs/process) "icon.png")
+    (.resolve path (js* "__dirname") ".." ".." ".." "resources" "icons"
+              "512x512.png")))
+
 
 ;;; ---------------------------------------------------------------------------
 ;;; Probes
@@ -375,6 +386,7 @@
              ;; TODO check if autoHideMenuBar does anything. I think setMenuBarVisibility is what removes the menu
              (reset! win (BrowserWindow.
                            (clj->js {:width 2400 :height 1400 :autoHideMenuBar true
+                                     :icon (window-icon-path)
                                      :webPreferences {:preload (preload-path)
                                                       :contextIsolation true
                                                       :nodeIntegration false

@@ -18,6 +18,8 @@ extraResources:
     to: photo-api.jar
   - from: build/extra-resources/runtime
     to: runtime
+  - from: resources/icons/512x512.png
+    to: icon.png
 
 linux:
   target:
@@ -29,6 +31,10 @@ linux:
   synopsis: Photo management and keywording
   description: Hình Ảnh photo management and keywording application
   syncDesktopName: true
+  desktop:
+    entry:
+      # Electron 19 sets WM_CLASS from package.json "name" (anh), not desktopName.
+      StartupWMClass: anh
   maintainer: Iain Wood <iain@soulflyer.co.uk>
   vendor: Soulflyer
 
