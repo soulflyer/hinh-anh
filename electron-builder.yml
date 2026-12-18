@@ -24,7 +24,7 @@ linux:
     - AppImage
     - deb
   executableName: hinh-anh
-  icon: anh.png
+  icon: icons
   category: Graphics
   synopsis: Photo management and keywording
   description: Hình Ảnh photo management and keywording application
