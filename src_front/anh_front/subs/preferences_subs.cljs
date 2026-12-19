@@ -1,5 +1,6 @@
 (ns anh-front.subs.preferences-subs
-  (:require [re-frame.core :as rf]))
+  (:require [clojure.string :as str]
+            [re-frame.core :as rf]))
 
 (rf/reg-sub
   :preferences
@@ -98,11 +99,39 @@
     (:picture-sort-field preferences)))
 
 (rf/reg-sub
-  :keyword-sets
-  (fn [_ _]
-    (rf/subscribe [:preferences]))
-  (fn [preferences _]
-    (:keyword-sets preferences)))
+  :keywording-sets
+  (fn [db _]
+    (or (:keywording-sets db) [])))
+
+(rf/reg-sub
+  :keywording-sets-status
+  (fn [db _]
+    (or (:keywording-sets-status db) :ready)))
+
+(rf/reg-sub
+  :keywording-sets-error
+  (fn [db _]
+    (or (:keywording-sets-error db) "")))
+
+(rf/reg-sub
+  :keywording-set-picker
+  (fn [db _]
+    (:keywording-set-picker db)))
+
+(rf/reg-sub
+  :keywording-set-renaming
+  (fn [db _]
+    (:keywording-set-renaming db)))
+
+(rf/reg-sub
+  :keywording-set-confirm
+  (fn [db _]
+    (:keywording-set-confirm db)))
+
+(rf/reg-sub
+  :keyword-set-save-pending
+  (fn [db _]
+    (:keyword-set-save-pending db)))
 
 (rf/reg-sub
   :favorite-keywords
@@ -137,7 +166,13 @@
   (fn [_ _]
     (rf/subscribe [:preferences]))
   (fn [preferences _]
-    (sort (:keyword-set preferences))))
+    (->> (:keyword-set preferences)
+         (remove nil?)
+         (map #(str/trim (str %)))
+         (remove str/blank?)
+         distinct
+         sort
+         vec)))
 
 (rf/reg-sub
   :keyword-map
@@ -153,20 +188,34 @@
                fks padded-shortcuts))))))
 
 (rf/reg-sub
-  :keyword-sets-map
-  ;; TODO This is returning name/keyword pairs in a fairly random order
+  :keywording-set-names
   (fn [_ _]
-    [(rf/subscribe [:keyword-set-names]) (rf/subscribe [:keyword-set-shortcuts])])
-  (fn [[keyword-set-names shortcuts] _]
-    (zipmap keyword-set-names (seq shortcuts))))
+    (rf/subscribe [:keywording-sets]))
+  (fn [keyword-sets _]
+    (sort (map :name keyword-sets))))
 
 (rf/reg-sub
-  :keyword-set-names
+  :keywording-set-buttons
   (fn [_ _]
-    (rf/subscribe [:keyword-sets]))
-  (fn [keyword-sets _]
-    (sort (for [keyword-map keyword-sets]
-            (:name keyword-map)))))
+    [(rf/subscribe [:keywording-sets])
+     (rf/subscribe [:keyword-set-shortcuts])])
+  (fn [[sets shortcuts] _]
+    (let [by-shortcut (into {}
+                            (keep (fn [{:keys [name shortcut]}]
+                                    (when (seq shortcut)
+                                      [shortcut {:name name :shortcut shortcut}])))
+                            sets)]
+      (vec (keep #(get by-shortcut %)
+                 (seq (or shortcuts "")))))))
+
+(rf/reg-sub
+  :next-free-shortcut
+  (fn [_ _]
+    [(rf/subscribe [:keyword-set-shortcuts])
+     (rf/subscribe [:keywording-sets])])
+  (fn [[shortcuts sets] _]
+    (let [used (set (keep :shortcut sets))]
+      (some #(when-not (contains? used %) %) (seq (or shortcuts ""))))))
 
 (rf/reg-sub
   :hide-footer

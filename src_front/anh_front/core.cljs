@@ -79,7 +79,8 @@
       (rf/dispatch [:request-projects])
       (rf/dispatch [:open-last-visited-project])
       (rf/dispatch [:load-keyword-tree])
-      (rf/dispatch [:load-keyword-list])))
+      (rf/dispatch [:load-keyword-list])
+      (rf/dispatch [:load-keywording-sets])))
   (mount-root))
 
 (defn ^:export speak

@@ -1,6 +1,7 @@
 (ns anh-front.ui-components.keywording.components
   (:require
     [anh-front.ui-components.popover.popovers :as popover]
+    [clojure.string :as str]
     [re-com.core   :as rc]
     [re-frame.core :as rf]))
 
@@ -86,6 +87,117 @@
        (if show-edit
          [add-input add suggestions (str "Add " name)])]]]))
 
+;;; ---------------------------------------------------------------------------
+;;; Keywording-set slot bank
+
+(defn set-name-button
+  [name on-click loaded?]
+  (let [header-background (rf/subscribe [:details-header-background])
+        background        (rf/subscribe [:details-background])]
+    [rc/v-box
+     :size "1 1 auto"
+     :children
+     [[rc/button
+       :label name
+       :style {:padding     "0px 1px 0px 3px"
+               :width       "100%"
+               :overflow    "hidden"
+               :text-align  "left"
+               :border      (str "solid 1px " @header-background)
+               :background  (if loaded? @header-background @background)
+               :font-weight (if loaded? "bold" "normal")}
+       :attr {:tabIndex "-1"}
+       :on-click on-click]]]))
+
+(defn slot-row
+  [slot name show-edit? loaded?]
+  [rc/h-box
+   :align :center
+   :children
+   [[shortcut slot]
+    [set-name-button name #(rf/dispatch [:set-keyword-set-by-name name]) loaded?]
+    [rc/md-icon-button
+     :md-icon-name "zmdi-swap"
+     :size :smaller
+     :tooltip (str "Replace set in slot " slot)
+     :tooltip-position :right-center
+     :on-click #(rf/dispatch [:open-keywording-set-picker slot])]
+    (when show-edit?
+      [rc/md-icon-button
+       :md-icon-name "zmdi-edit"
+       :size :smaller
+       :tooltip "Rename keywording-set"
+       :tooltip-position :right-center
+       :on-click #(rf/dispatch [:start-keywording-set-rename name])])
+    (when show-edit?
+      [rc/md-icon-button
+       :md-icon-name "zmdi-minus"
+       :size :smaller
+       :tooltip "Delete keywording-set"
+       :tooltip-position :right-center
+       :on-click #(rf/dispatch [:request-delete-keywording-set name])])]])
+
+(defn assign-slot-row
+  [slot]
+  (let [header-background (rf/subscribe [:details-header-background])
+        background        (rf/subscribe [:details-background])]
+    [rc/h-box
+     :align :center
+     :children
+     [[shortcut slot]
+      [rc/v-box
+       :size "1 1 auto"
+       :children
+       [[rc/button
+         :label "Assign a set…"
+         :style {:padding    "0px 1px 0px 3px"
+                 :width      "100%"
+                 :text-align "left"
+                 :border     (str "solid 1px " @header-background)
+                 :background @background
+                 :font-style "italic"}
+         :attr {:tabIndex "-1"}
+         :on-click #(rf/dispatch [:open-keywording-set-picker slot])]]]]]))
+
+(defn keywording-set-slots
+  []
+  (let [buttons       @(rf/subscribe [:keywording-set-buttons])
+        next-shortcut @(rf/subscribe [:next-free-shortcut])
+        show-edit?    @(rf/subscribe [:show-edit-keyword-sets])
+        loaded        @(rf/subscribe [:loaded-keyword-set])
+        rows          (vec (for [{:keys [name shortcut]} buttons]
+                             ^{:key (str "kw-slot-" shortcut)}
+                             [slot-row shortcut name show-edit? (= name loaded)]))]
+    [rc/scroller
+     :h-scroll :off
+     :size "none"
+     :child
+     [rc/v-box
+      :children
+      (cond-> rows
+        next-shortcut
+        (conj ^{:key "assign-slot"} [assign-slot-row next-shortcut]))]]))
+
+(defn keywording-set-status
+  []
+  (let [status  @(rf/subscribe [:keywording-sets-status])
+        error   @(rf/subscribe [:keywording-sets-error])
+        pending @(rf/subscribe [:keyword-set-save-pending])]
+    (cond
+      (not (str/blank? error))
+      [:p {:style {:color "#ffdddd" :font-size "0.75em" :margin "2px 0px"}}
+       error]
+
+      (= :loading status)
+      [:p {:style {:font-size "0.75em" :margin "2px 0px"}}
+       "Loading keywording-sets…"]
+
+      pending
+      [:p {:style {:font-size "0.75em" :margin "2px 0px"}}
+       "Saving…"]
+
+      :else nil)))
+
 (defn footer-buttons
   []
   [rc/h-box
@@ -95,6 +207,12 @@
    [[rc/h-box
      :children
      [[rc/md-icon-button
+       :md-icon-name "zmdi-view-list"
+       :size :smaller
+       :tooltip "Manage keywording-sets"
+       :tooltip-position :above-center
+       :on-click #(rf/dispatch [:open-keywording-set-picker-manage])]
+      [rc/md-icon-button
        :md-icon-name "zmdi-edit"
        :size :smaller
        :on-click #(rf/dispatch [:toggle-delete-keywording])]

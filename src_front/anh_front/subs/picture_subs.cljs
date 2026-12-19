@@ -94,13 +94,3 @@
 (rf/reg-sub
   :keyword-set-list
   (fn [db _]))
-
-(rf/reg-sub
-  :keyword-set-by-name
-  (fn [db [_ name]]
-    ;; name
-    (:keywords
-      (first
-        (filter
-          #(= name (:name %))
-          (get-in db [:preferences :keyword-sets]))))))

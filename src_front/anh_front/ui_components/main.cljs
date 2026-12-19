@@ -5,6 +5,7 @@
     [anh-front.ui-components.footer           :as footer]
     [anh-front.ui-components.help             :as help]
     [anh-front.ui-components.keywording.core  :as keywording]
+    [anh-front.ui-components.keywording.dialogs :as keywording-dialogs]
     [anh-front.ui-components.keywords         :as keywords]
     [anh-front.ui-components.pictures         :as pictures]
     [anh-front.ui-components.pictures-header  :as pictures-header]
@@ -69,4 +70,5 @@
                  :initial-split (str @screen-split "%")]
                 (if (not @hide-footer)
                   [rc/box
-                   :child [footer/panel]])]]))
+                   :child [footer/panel]])
+                [keywording-dialogs/modal-host]]]))

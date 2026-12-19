@@ -116,7 +116,7 @@
   (pw/popover-textbox-wrapper
     atoms/save-keyword-set-show
     "zmdi-file-text"
-    "Save keyword set"
-    (str "Save keywords to:")
+    "Save keywording-set"
+    "Save keywords to:"
     suggestions/keyword-sets
     #(rf/dispatch [:save-keyword-set %])))

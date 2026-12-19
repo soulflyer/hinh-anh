@@ -16,14 +16,14 @@
 
 (defn generate-keywording-set-shortcut-keys
   []
-  (let [shortcuts @(rf/subscribe [:keyword-sets-map])
-        kw-sets   (keys shortcuts)]
-    (vec (for [kw-set kw-sets]
-           [[:set-keyword-set-by-name kw-set]
-            [{:keyCode (key-codes (get shortcuts kw-set))}]]))))
+  (let [buttons @(rf/subscribe [:keywording-set-buttons])]
+    (vec (for [{:keys [name shortcut]} buttons]
+           [[:set-keyword-set-by-name name]
+            [{:keyCode (key-codes shortcut)}]]))))
 
 (comment
   @(rf/subscribe [:keyword-map])
+  @(rf/subscribe [:keywording-set-buttons])
   (generate-keywording-shortcut-keys)
   (generate-keywording-set-shortcut-keys)
   )

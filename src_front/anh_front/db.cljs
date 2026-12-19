@@ -29,6 +29,16 @@
    :keyword-pic-display-all false
    :keyword-pic-display-sub false
 
+   ;; Keywording-sets are stored in the database and loaded through the API.
+   :keywording-sets         []
+   :keywording-sets-status  :loading
+   :keywording-sets-error   ""
+   :loaded-keyword-set      nil
+   :keywording-set-picker   nil
+   :keywording-set-renaming nil
+   :keywording-set-confirm  nil
+   :keyword-set-save-pending nil
+
    ;; re-com popover won't accept these so they are now defined in atoms.cljs
    ;; :keyword-add-button-show   false
    ;; :keyword-move-button-show  false

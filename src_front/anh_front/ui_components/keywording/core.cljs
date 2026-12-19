@@ -7,11 +7,9 @@
 
 (defn panel
   []
-  (let [keyword-map            @(rf/subscribe [:keyword-map])
-        keyword-sets-map       @(rf/subscribe [:keyword-sets-map])
-        keyword-set            @(rf/subscribe [:loaded-keyword-set])
-        show-edit-keywords     @(rf/subscribe [:show-edit-keywords])
-        show-edit-keyword-sets @(rf/subscribe [:show-edit-keyword-sets])]
+  (let [keyword-map        @(rf/subscribe [:keyword-map])
+        loaded-set         @(rf/subscribe [:loaded-keyword-set])
+        show-edit-keywords @(rf/subscribe [:show-edit-keywords])]
     [rc/v-box
      :size "100"
      :style {:padding-left "5px"}
@@ -20,7 +18,9 @@
      [[rc/v-box
        :children
        [[rc/label
-         :label keyword-set]
+         :label (if (seq loaded-set)
+                  (str "Loaded keywording-set: " loaded-set)
+                  "No keywording-set loaded")]
         [components/button-set
          keyword-map
          :add-to-keyword-set
@@ -38,15 +38,7 @@
          [[components/shortcut "u"]
           [components/kw-button "Current Keywords"
            :fill-keyword-set nil]]]
-        [components/button-set
-         ;;TODO keywords-sets-map is not getting updated when adding a new set
-         keyword-sets-map
-         :add-keyword-set
-         :remove-keyword-set
-         :set-keyword-set-by-name
-         :set-keyword-set-by-name
-         show-edit-keyword-sets
-         nil
-         "keyword set"]
+        [components/keywording-set-slots]
+        [components/keywording-set-status]
         [rc/line :style {:margin "6px 0px 0px 6px"}]
         [components/footer-buttons]]]]]))

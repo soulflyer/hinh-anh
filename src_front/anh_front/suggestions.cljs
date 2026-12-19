@@ -15,13 +15,13 @@
 
 (defn keyword-sets
   [s]
-  (let [names (rf/subscribe [:keyword-set-names])]
+  (let [names (rf/subscribe [:keywording-set-names])]
     (into []
           (take 10
                 (for [n @names :when (re-find (re-pattern (str "(?i)" s)) n)]
                   n)))))
 
 (comment
-  @(rf/subscribe [:keyword-set-names])
-  @(rf/subscribe [:keyword-sets])
+  @(rf/subscribe [:keywording-set-names])
+  @(rf/subscribe [:keywording-sets])
   )
