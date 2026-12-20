@@ -4,26 +4,31 @@
 
 (defn generate-keywording-shortcut-keys
   []
-  (let [keyword-shortcuts @(rf/subscribe [:keyword-map])
-        keyword-set       @(rf/subscribe [:keyword-set])]
-    (reduce into (for [kw keyword-set]
-                   [[[:add-keyword-to-photos kw]
-                     [{:keyCode (key-codes (get keyword-shortcuts kw))
+  (let [rows @(rf/subscribe [:keyword-slot-rows])]
+    (->> rows
+         (filter (fn [{:keys [keyword shortcut]}]
+                   (and keyword
+                        (seq shortcut)
+                        (some? (key-codes shortcut)))))
+         (mapcat (fn [{:keys [keyword shortcut]}]
+                   [[[:add-keyword-to-photos keyword]
+                     [{:keyCode (key-codes shortcut)
                        :shiftKey false}]]
-                    [[:delete-keyword-from-photos kw]
-                     [{:keyCode (key-codes (get keyword-shortcuts kw))
-                       :shiftKey true}]]]))))
+                    [[:delete-keyword-from-photos keyword]
+                     [{:keyCode (key-codes shortcut)
+                       :shiftKey true}]]]))
+         (vec))))
 
 (defn generate-keywording-set-shortcut-keys
   []
-  (let [buttons @(rf/subscribe [:keywording-set-buttons])]
-    (vec (for [{:keys [name shortcut]} buttons]
+  (let [rows @(rf/subscribe [:keywording-set-slot-rows])]
+    (vec (for [{:keys [name shortcut]} rows
+               :when (and name shortcut (some? (key-codes shortcut)))]
            [[:set-keyword-set-by-name name]
             [{:keyCode (key-codes shortcut)}]]))))
 
 (comment
-  @(rf/subscribe [:keyword-map])
-  @(rf/subscribe [:keywording-set-buttons])
+  @(rf/subscribe [:keyword-slot-rows])
+  @(rf/subscribe [:keywording-set-slot-rows])
   (generate-keywording-shortcut-keys)
-  (generate-keywording-set-shortcut-keys)
-  )
+  (generate-keywording-set-shortcut-keys))

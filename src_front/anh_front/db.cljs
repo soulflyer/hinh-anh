@@ -33,17 +33,18 @@
    :keywording-sets         []
    :keywording-sets-status  :loading
    :keywording-sets-error   ""
+   :keywording-sets-message ""
    :loaded-keyword-set      nil
    :keywording-set-picker   nil
    :keywording-set-renaming nil
    :keywording-set-confirm  nil
    :keyword-set-save-pending nil
+   :keywording-edit-mode?   false
 
    ;; re-com popover won't accept these so they are now defined in atoms.cljs
    ;; :keyword-add-button-show   false
    ;; :keyword-move-button-show  false
    ;; :keyword-merge-button-show false
-   :show-delete-keywording false
    :picture-filter-stars   0
 
    :preferences
@@ -68,6 +69,7 @@
     :picture-grid-gap      "14px"
     :picture-border-width  "1px"
     :hide-footer           false
+    :keyword-slots         []
     :keyword-set           []
     :keyword-sets          []
     :favorite-keywords     ""

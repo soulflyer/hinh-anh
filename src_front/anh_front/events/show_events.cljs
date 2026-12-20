@@ -23,17 +23,10 @@
     (let [hf (rf/subscribe [:hide-footer])]
       {:db (assoc-in db [:preferences :hide-footer] (not @hf))})))
 
-(rf/reg-event-fx
-  :toggle-edit-keyword-sets
-  (fn [{:keys [db]} _]
-    (let [sdk (rf/subscribe [:show-edit-keyword-sets])]
-      {:db (assoc db :show-edit-keyword-sets (not @sdk))})))
-
-(rf/reg-event-fx
-  :toggle-edit-keywords
-  (fn [{:keys [db]} _]
-    (let [sdk (rf/subscribe [:show-edit-keywords])]
-      {:db (assoc db :show-edit-keywords (not @sdk))})))
+(rf/reg-event-db
+  :toggle-keywording-edit-mode
+  (fn [db _]
+    (update db :keywording-edit-mode? not)))
 
 (rf/reg-event-db
   :picture-filter-stars

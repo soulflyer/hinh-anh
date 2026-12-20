@@ -67,6 +67,7 @@
 (defn ^:export init
   []
   (rf/dispatch-sync [::events/initialize-db])
+  (rf/dispatch [:store-preferences])
   (rf/dispatch [::rp/add-keyboard-event-listener "keydown"])
   (dev-setup)
   (if-let [api-error (query-param "api-error")]

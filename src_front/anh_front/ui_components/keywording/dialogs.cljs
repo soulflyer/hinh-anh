@@ -22,19 +22,41 @@
   []
   (let [confirm @(rf/subscribe [:keywording-set-confirm])]
     (when confirm
-      (let [{:keys [action name]} confirm
-            overwrite? (= action :overwrite)
-            title      (if overwrite? "Overwrite keywording-set" "Delete keywording-set")
-            message    (if overwrite?
-                         (str "Replace the stored keywords of \"" name
-                              "\" with the current keywords?")
-                         (str "Delete keywording-set \"" name
-                              "\"? Its shortcut slot will be freed."))]
+      (let [{:keys [action name shortcut]} confirm
+            overwrite-slot? (= action :overwrite-in-slot)
+            overwrite?      (or overwrite-slot? (= action :overwrite))
+            title           (cond
+                              overwrite-slot?
+                              (str "Overwrite keywording-set in slot \"" shortcut "\"")
+
+                              overwrite?
+                              "Overwrite keywording-set"
+
+                              :else
+                              "Delete keywording-set")
+            message         (cond
+                              overwrite-slot?
+                              (str "Replace the stored keywords of \"" name
+                                   "\" with the current keywords and assign it to slot \""
+                                   shortcut "\"? Any set currently in that slot will "
+                                   "become unassigned.")
+
+                              overwrite?
+                              (str "Replace the stored keywords of \"" name
+                                   "\" with the current keywords?")
+
+                              :else
+                              (str "Delete keywording-set \"" name
+                                   "\"? Its shortcut slot will be freed."))
+            confirm-label   (cond
+                              overwrite-slot? "Overwrite & assign"
+                              overwrite?      "Overwrite"
+                              :else           "Delete")]
         [rc/modal-panel
          :backdrop-on-click #(rf/dispatch [:cancel-keywording-set-confirm])
          :child
          [rc/v-box
-          :style {:width "420px" :max-width "90vw"}
+          :style {:width "440px" :max-width "90vw"}
           :children
           [[rc/label
             :label title
@@ -46,7 +68,7 @@
             :children
             [[modal-button "Cancel"
               #(rf/dispatch [:cancel-keywording-set-confirm]) false]
-             [modal-button (if overwrite? "Overwrite" "Delete")
+             [modal-button confirm-label
               #(rf/dispatch [:confirm-keywording-set-action]) true]]]]]]))))
 
 ;;; ---------------------------------------------------------------------------
@@ -58,7 +80,7 @@
     (fn [renaming]
       (let [from  (:from renaming)
             error (:error renaming)
-            submit #(rf/dispatch [:rename-keywording-set from @value])]
+            submit #(rf/dispatch [:rename-keyword-set from @value])]
         [rc/modal-panel
          :backdrop-on-click #(rf/dispatch [:cancel-keywording-set-rename])
          :child
@@ -73,7 +95,16 @@
              :value @value
              :auto-focus true
              :on-change #(reset! value (-> % .-target .-value))
-             :on-key-down #(when (= 13 (.-keyCode %)) (submit))
+             :on-key-down #(let [code (.-keyCode %)]
+                             (cond
+                               (= 13 code) (do
+                                             (.preventDefault %)
+                                             (.stopPropagation %)
+                                             (submit))
+                               (= 27 code) (do
+                                             (.preventDefault %)
+                                             (.stopPropagation %)
+                                             (rf/dispatch [:cancel-keywording-set-rename]))))
              :style {:width "100%"
                      :padding "6px 8px"
                      :border "1px solid #ccc"
@@ -101,7 +132,7 @@
 (defn- picker-row
   [{:keys [name shortcut keywords]} target-shortcut loaded?]
   (let [assign?       (some? target-shortcut)
-        keyword-count (count keywords)
+        keyword-count (count (remove nil? keywords))
         action        (if assign?
                         #(rf/dispatch [:assign-keywording-set-slot name target-shortcut])
                         #(do
@@ -137,36 +168,45 @@
        :tooltip-position :left-center
        :on-click #(rf/dispatch [:start-keywording-set-rename name])]
       [rc/md-icon-button
-       :md-icon-name "zmdi-minus"
+       :md-icon-name "zmdi-delete"
        :size :smaller
-       :tooltip "Delete keywording-set"
+       :tooltip "Delete stored keywording-set"
        :tooltip-position :left-center
        :on-click #(rf/dispatch [:request-delete-keywording-set name])]]]))
 
 (defn- picker-modal-inner
   [picker]
-  (let [search (reagent/atom "")]
+  (let [search       (reagent/atom "")
+        create-open? (reagent/atom false)
+        new-name     (reagent/atom "")]
     (fn [picker]
       (let [target        (:target-shortcut picker)
             sets          @(rf/subscribe [:keywording-sets])
             loaded        @(rf/subscribe [:loaded-keyword-set])
             status        @(rf/subscribe [:keywording-sets-status])
             error         @(rf/subscribe [:keywording-sets-error])
+            message       @(rf/subscribe [:keywording-sets-message])
             query         (str/lower-case (str/trim @search))
             filtered      (->> sets
                                (filter (fn [{:keys [name keywords]}]
                                          (or (str/blank? query)
-                                             (str/includes? (str/lower-case name) query)
-                                             (some #(str/includes? (str/lower-case %) query)
+                                             (str/includes? (str/lower-case (str name)) query)
+                                             (some (fn [kw]
+                                                     (and kw
+                                                          (str/includes?
+                                                            (str/lower-case (str kw))
+                                                            query)))
                                                    keywords))))
                                (sort-by :name))
             loading?      (= :loading status)
-            assign?       (some? target)]
+            assign?       (some? target)
+            create-submit (fn []
+                            (rf/dispatch [:create-keywording-set-in-slot @new-name target]))]
         [rc/modal-panel
          :backdrop-on-click #(rf/dispatch [:close-keywording-set-picker])
          :child
          [rc/v-box
-          :style {:width "560px" :max-width "90vw"}
+          :style {:width "580px" :max-width "90vw"}
           :children
           [[rc/h-box
             :justify :between
@@ -195,8 +235,10 @@
                      :border-radius "4px"}}]
            (when-not (str/blank? error)
              [:p {:style {:color "#c62828" :margin "0px 0px 8px 0px"}} error])
+           (when-not (str/blank? message)
+             [:p {:style {:color "#1b5e20" :margin "0px 0px 8px 0px"}} message])
            [:div
-            {:style {:max-height "50vh"
+            {:style {:max-height "42vh"
                      :overflow-y "auto"
                      :border "1px solid #eee"
                      :border-radius "4px"
@@ -218,6 +260,52 @@
               (for [{:keys [name] :as set-entry} filtered]
                 ^{:key (str "picker-set-" name)}
                 [picker-row set-entry target (= name loaded)]))]
+           (when assign?
+             [rc/v-box
+              :style {:margin-top "10px"
+                      :padding "8px"
+                      :border "1px solid #ddd"
+                      :border-radius "4px"
+                      :background "#fafafa"}
+              :children
+              [(if @create-open?
+                 [rc/v-box
+                  :children
+                  [[:label
+                    {:style {:font-size "0.85em" :margin-bottom "4px" :display "block"}}
+                    (str "Save current keywords as a new set in slot \"" target "\":")]
+                   [:input
+                    {:type "text"
+                     :value @new-name
+                     :placeholder "New keywording-set name"
+                     :auto-focus true
+                     :on-change #(reset! new-name (-> % .-target .-value))
+                     :on-key-down #(let [code (.-keyCode %)]
+                                     (cond
+                                       (= 13 code) (do
+                                                     (.preventDefault %)
+                                                     (.stopPropagation %)
+                                                     (create-submit))
+                                       (= 27 code) (do
+                                                     (.preventDefault %)
+                                                     (.stopPropagation %)
+                                                     (reset! create-open? false))))
+                     :style {:width "100%"
+                             :padding "5px 8px"
+                             :border "1px solid #ccc"
+                             :border-radius "4px"}}]
+                   [rc/h-box
+                    :justify :end
+                    :style {:margin-top "6px"}
+                    :children
+                    [[modal-button "Cancel"
+                      #(do (reset! create-open? false)
+                           (reset! new-name "")) false]
+                     [modal-button "Create & assign" create-submit true]]]]]
+                 [modal-button
+                  (str "Save current keywords as a new set in slot \"" target "\"…")
+                  #(reset! create-open? true)
+                  false])]])
            [rc/h-box
             :justify :between
             :align :center

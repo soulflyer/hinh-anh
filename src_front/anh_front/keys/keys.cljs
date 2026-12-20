@@ -186,10 +186,10 @@
     [{:keyCode (key-codes "return")}]]])
 
 (def keywording-keys
-  [[[:toggle-edit-keywords]
+  [[[:toggle-keywording-edit-mode]
     [{:keyCode (key-codes "e")
       :ctrlKey true}]]
-   [[:toggle-edit-keyword-sets]
+   [[:toggle-keywording-edit-mode]
     [{:keyCode (key-codes "e")
       :shiftKey true}]]
    [[:close-popovers]

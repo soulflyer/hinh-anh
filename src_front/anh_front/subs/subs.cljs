@@ -140,11 +140,6 @@
     (:displayed-project db)))
 
 (rf/reg-sub
-  :show-edit-keyword-sets
-  (fn [db]
-    (:show-edit-keyword-sets db)))
-
-(rf/reg-sub
-  :show-edit-keywords
+  :keywording-edit-mode?
   (fn [db _]
-    (:show-edit-keywords db)))
+    (:keywording-edit-mode? db)))

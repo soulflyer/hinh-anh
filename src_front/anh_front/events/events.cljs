@@ -1,5 +1,6 @@
 (ns anh-front.events.events
   (:require [akiroz.re-frame.storage :as store]
+            [anh-front.keyword-slots :as keyword-slots]
             [anh-front.private-db :as db]
             [re-frame.core :as rf]))
 
@@ -19,20 +20,23 @@
                   {:fx   :store
                    :cofx :store})
 
+(defn- merge-preferences
+  [base stored]
+  (keyword-slots/migrate-preferences stored (merge base stored)))
+
 (rf/reg-event-fx
   :store-preferences
   [(rf/inject-cofx :store)]
-  (let [prefs (rf/subscribe [:preferences])]
-    (fn [{:keys [store db]} _]
-      {:store (assoc store :preferences @prefs)})))
+  (fn [{:keys [store db]} _]
+    {:store (assoc store :preferences (:preferences db))}))
 
 (rf/reg-event-fx
   :load-preferences
   [(rf/inject-cofx :store)]
   (fn [{:keys [db store]} _]
-    {:db (assoc db :preferences
-                (merge (:preferences db/default-db)
-                       (:preferences store)))}))
+    (let [stored (:preferences store)]
+      {:db (assoc db :preferences
+                  (merge-preferences (:preferences db/default-db) stored))})))
 
 (rf/reg-event-db
   ::initialize-db
@@ -41,8 +45,10 @@
     (if-let [stored (:preferences (store/<-store :anh))]
       ;; Merge rather than replace so preferences added since the user last
       ;; saved still get their defaults.
-      (update db/default-db :preferences #(merge % stored))
-      db/default-db)))
+      (update db/default-db :preferences
+              #(merge-preferences % stored))
+      (update db/default-db :preferences
+              #(keyword-slots/migrate-preferences nil %)))))
 
 (rf/reg-event-db
   :set-error-message

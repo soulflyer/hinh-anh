@@ -26,6 +26,7 @@
            :picture-grid-gap      "14px"
            :picture-border-width  "1px"
            :hide-footer           false
+           :keyword-slots         []
            :keyword-set           []
            :keyword-sets          [{:name "Tools"
                                     :keywords ["dovetail gauge" "kerfing plane"]}

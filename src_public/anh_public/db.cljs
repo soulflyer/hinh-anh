@@ -29,6 +29,7 @@
                :hide-help             true
                :screen-split          22
                :picture-columns       6
+               :keyword-slots         []
                :keyword-set           []
                :keyword-sets          []
                :favorite-keywords     ""

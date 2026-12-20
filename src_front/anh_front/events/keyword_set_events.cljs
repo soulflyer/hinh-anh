@@ -1,15 +1,17 @@
 (ns anh-front.events.keyword-set-events
   "Keywording-sets stored in the photo-api database.
 
-  Active keyword slots live in [:preferences :keyword-set] as usual. Stored
-  sets are fetched from /api/keywording-sets. Loading a stored set copies its
-  keywords into the active slots and remembers its name in
-  :loaded-keyword-set; subsequent active keyword edits auto-save back to that
-  set."
-  (:require [ajax.core      :as ajax]
-            [clojure.string :as str]
-            [cognitect.transit :as transit]
-            [re-frame.core  :as rf]))
+  Active keyword slots live in [:preferences :keyword-slots] as a positional
+  vector indexed by the characters in :keyword-shortcuts; nil is an empty
+  slot. Stored sets are fetched from /api/keywording-sets with positional
+  keyword vectors. Loading a stored set copies its slots into the active
+  slots and remembers its name in :loaded-keyword-set; subsequent active slot
+  edits auto-save back to that set."
+  (:require [ajax.core            :as ajax]
+            [anh-front.keyword-slots :as keyword-slots]
+            [clojure.string        :as str]
+            [cognitect.transit     :as transit]
+            [re-frame.core         :as rf]))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Helpers
@@ -34,15 +36,9 @@
                 (rf/dispatch [:persist-pending-keyword-set]))
               autosave-delay-ms))))
 
-(defn- normalize-keywords
+(defn- normalize-slots
   [keywords]
-  (->> (or keywords [])
-       (remove nil?)
-       (map #(str/trim (str %)))
-       (remove str/blank?)
-       distinct
-       sort
-       vec))
+  (keyword-slots/normalize-slots keywords))
 
 (defn- read-json-response
   [response]
@@ -60,7 +56,7 @@
     (when (seq name)
       {:name     name
        :shortcut shortcut
-       :keywords (normalize-keywords keywords)})))
+       :keywords (normalize-slots keywords)})))
 
 (defn- normalize-sets
   [sets]
@@ -70,9 +66,16 @@
        vec))
 
 (defn- normalize-local-sets
+  "Legacy local sets store a plain keyword list. Convert that list using the
+  old normalized order into consecutive positional slots."
   [sets]
   (->> sets
-       (keep normalize-set-entry)
+       (keep (fn [entry]
+               (let [name     (some-> (or (get entry "name") (:name entry)) str str/trim)
+                     keywords (or (get entry "keywords") (:keywords entry) [])]
+                 (when (seq name)
+                   {:name     name
+                    :keywords (keyword-slots/legacy-keywords->slots keywords)}))))
        (reduce (fn [by-name {:keys [name] :as entry}]
                  (assoc by-name name entry))
                {})
@@ -98,8 +101,8 @@
 (defn- put-set-request
   [db name keywords shortcut on-success on-failure]
   (http-request db :put "/keywording-sets"
-                (cond-> {:name name :keywords keywords}
-                  shortcut (assoc :shortcut shortcut))
+                (cond-> {:name name :keywords (normalize-slots keywords)}
+                  (not-empty shortcut) (assoc :shortcut shortcut))
                 on-success on-failure))
 
 (defn- rename-set-request
@@ -119,6 +122,8 @@
   (str "Could not save keywording-set \"" name "\"" (status-suffix failure) "."))
 
 (defn- next-free-shortcut
+  "Only used by legacy local-set import so old users keep their previous keys.
+  Normal user actions never auto-pick a slot."
   [db]
   (let [used (set (keep :shortcut (:keywording-sets db)))
         pool (get-in db [:preferences :keyword-set-shortcuts])]
@@ -132,19 +137,23 @@
     [(dissoc db :keyword-set-save-pending) pending]))
 
 (defn- pending-put-request
-  [db pending]
-  (put-set-request db
-                   (:name pending)
-                   (:keywords pending)
-                   nil
-                   [:keywording-set-persisted pending]
-                   [:keywording-set-persist-failed pending]))
+  ([db pending]
+   (pending-put-request db pending
+                        [:keywording-set-persisted pending]
+                        [:keywording-set-persist-failed pending]))
+  ([db pending on-success on-failure]
+   (put-set-request db
+                    (:name pending)
+                    (:keywords pending)
+                    nil
+                    on-success
+                    on-failure)))
 
 (defn- replace-set-keywords
   [sets name keywords]
   (mapv (fn [set]
           (if (= name (:name set))
-            (assoc set :keywords keywords)
+            (assoc set :keywords (normalize-slots keywords))
             set))
         sets))
 
@@ -164,6 +173,42 @@
        (cons entry)
        (sort-by :name)
        vec))
+
+(defn- apply-set-in-slot
+  "Store `entry` in `sets`, moving it to `shortcut`. Any previous occupant of
+  `shortcut` becomes unassigned; all other slots are left untouched."
+  [sets name keywords shortcut]
+  (let [entry  {:name     name
+                :shortcut shortcut
+                :keywords (normalize-slots keywords)}
+        others (->> sets
+                    (remove #(= name (:name %)))
+                    (map (fn [set]
+                           (if (and shortcut (= shortcut (:shortcut set)))
+                             (assoc set :shortcut nil)
+                             set))))]
+    (vec (sort-by :name (cons entry others)))))
+
+(defn- current-slots
+  [db]
+  (normalize-slots (get-in db [:preferences :keyword-slots])))
+
+(defn- clear-set-status
+  [db]
+  (assoc db
+         :keywording-sets-error ""
+         :keywording-sets-message ""))
+
+(defn- slot-change-effects
+  [db updated-slots]
+  (let [loaded (:loaded-keyword-set db)
+        db     (cond-> (assoc-in db [:preferences :keyword-slots] updated-slots)
+                 loaded (assoc :keyword-set-save-pending
+                               {:name loaded :keywords updated-slots}))]
+    (cond-> {:db          db
+             :dispatch-n  [[:store-preferences]
+                           [:set-keys-for :left]]}
+      loaded (assoc :schedule-keyword-set-autosave true))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Loading and legacy import
@@ -244,7 +289,7 @@
   :legacy-keyword-set-imported
   (fn [{:keys [db]} [_ name keywords shortcut _response]]
     (let [sets (replace-or-add-set (:keywording-sets db)
-                                   {:name name
+                                   {:name     name
                                     :keywords keywords
                                     :shortcut shortcut})]
       {:db       (-> db
@@ -263,17 +308,30 @@
 ;;; Active keyword slots
 
 (rf/reg-event-fx
+  :set-keyword-slot
+  (fn [{:keys [db]} [_ index keyword]]
+    (let [updated (keyword-slots/assoc-slot (current-slots db) index keyword)]
+      (slot-change-effects db updated))))
+
+(rf/reg-event-fx
+  :clear-keyword-slot
+  (fn [{:keys [db]} [_ index]]
+    (let [updated (keyword-slots/clear-slot (current-slots db) index)]
+      (slot-change-effects db updated))))
+
+(rf/reg-event-fx
   :fill-keyword-set
   (fn [{:keys [db]} _]
     (let [current-keywords @(rf/subscribe [:current-keywords])
-          [db pending]    (take-pending-save db)
-          flush-request   (when pending (pending-put-request db pending))]
+          slots            (keyword-slots/legacy-keywords->slots current-keywords)
+          [db pending]     (take-pending-save db)
+          flush-request    (when pending (pending-put-request db pending))]
       (cond-> {:db         (-> db
-                               (assoc-in [:preferences :keyword-set]
-                                         (normalize-keywords current-keywords))
+                               (assoc-in [:preferences :keyword-slots] slots)
                                (assoc :loaded-keyword-set nil)
                                (assoc :error "Set keywords"))
-               :dispatch   [:set-keys-for :left]}
+               :dispatch-n [[:store-preferences]
+                            [:set-keys-for :left]]}
         flush-request (assoc :http-xhrio flush-request)))))
 
 (rf/reg-event-fx
@@ -285,12 +343,13 @@
                              (:keywords pending)
                              (:keywords set-entry))
             flush-request  (when pending (pending-put-request db pending))]
-        (cond-> {:db       (-> db
-                               (assoc-in [:preferences :keyword-set]
-                                         (normalize-keywords keywords))
-                               (assoc :loaded-keyword-set name)
-                               (assoc :error (str "Loaded keywording-set " name)))
-                 :dispatch [:set-keys-for :left]}
+        (cond-> {:db         (-> db
+                                 (assoc-in [:preferences :keyword-slots]
+                                           (normalize-slots keywords))
+                                 (assoc :loaded-keyword-set name)
+                                 (assoc :error (str "Loaded keywording-set " name)))
+                 :dispatch-n [[:store-preferences]
+                              [:set-keys-for :left]]}
           flush-request (assoc :http-xhrio flush-request)))
       {:db (assoc db :keywording-sets-error
                   (str "Keywording-set not found: " name))})))
@@ -298,44 +357,15 @@
 (rf/reg-event-fx
   :clear-keywords
   (fn [{:keys [db]} _]
-    (let [[db pending]  (take-pending-save db)
-          flush-request (when pending (pending-put-request db pending))]
-      (cond-> {:db       (-> db
-                             (assoc-in [:preferences :keyword-set] [])
-                             (assoc :loaded-keyword-set nil)
-                             (assoc :error "Cleared keywords")
-                             (assoc-in [:preferences :show-delete-keywording] true))
-               :dispatch [:set-keys-for :left]}
+    (let [[db pending]    (take-pending-save db)
+          flush-request   (when pending (pending-put-request db pending))]
+      (cond-> {:db         (-> db
+                               (assoc-in [:preferences :keyword-slots] [])
+                               (assoc :loaded-keyword-set nil)
+                               (assoc :error "Cleared keywords"))
+               :dispatch-n [[:store-preferences]
+                            [:set-keys-for :left]]}
         flush-request (assoc :http-xhrio flush-request)))))
-
-(rf/reg-event-fx
-  :add-to-keyword-set
-  (fn [{:keys [db]} [_ new-keyword]]
-    (let [keyword (some-> new-keyword str str/trim)]
-      (if (str/blank? keyword)
-        {}
-        (let [current  (normalize-keywords (get-in db [:preferences :keyword-set]))
-              updated  (normalize-keywords (conj current keyword))
-              loaded   (:loaded-keyword-set db)
-              db       (cond-> (assoc-in db [:preferences :keyword-set] updated)
-                         loaded (assoc :keyword-set-save-pending
-                                       {:name loaded :keywords updated}))]
-          (cond-> {:db       db
-                   :dispatch [:set-keys-for :left]}
-            loaded (assoc :schedule-keyword-set-autosave true)))))))
-
-(rf/reg-event-fx
-  :remove-from-keyword-set
-  (fn [{:keys [db]} [_ old-keyword]]
-    (let [current (normalize-keywords (get-in db [:preferences :keyword-set]))
-          updated (vec (remove #(= old-keyword %) current))
-          loaded  (:loaded-keyword-set db)
-          db      (cond-> (assoc-in db [:preferences :keyword-set] updated)
-                    loaded (assoc :keyword-set-save-pending
-                                  {:name loaded :keywords updated}))]
-      (cond-> {:db       db
-               :dispatch [:set-keys-for :left]}
-        loaded (assoc :schedule-keyword-set-autosave true)))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Auto-save of the loaded set
@@ -377,12 +407,13 @@
          :dispatch [:close-popovers]}
 
         :else
-        (let [keywords (normalize-keywords (get-in db [:preferences :keyword-set]))
-              shortcut (next-free-shortcut db)]
-          {:db         (assoc db :keywording-sets-error "")
+        (let [keywords (current-slots db)]
+          {:db         (-> db
+                           clear-set-status
+                           (assoc :keywording-sets-error ""))
            :http-xhrio (put-set-request
-                         db name keywords shortcut
-                         [:keywording-set-created name keywords shortcut]
+                         db name keywords nil
+                         [:keywording-set-created name keywords nil]
                          [:keywording-set-save-failed name])
            :dispatch   [:close-popovers]})))))
 
@@ -390,19 +421,24 @@
   :keywording-set-created
   (fn [{:keys [db]} [_ name keywords shortcut _response]]
     (let [sets (replace-or-add-set (:keywording-sets db)
-                                   {:name name
-                                    :keywords keywords
+                                   {:name     name
+                                    :keywords (normalize-slots keywords)
                                     :shortcut shortcut})]
       {:db       (-> db
+                     clear-set-status
                      (assoc :keywording-sets sets)
-                     (assoc :keywording-sets-error ""))
+                     (assoc :keywording-sets-message
+                            (str "Saved \"" name "\" as an unassigned keywording-set. "
+                                 "Assign it from a keywording-set slot picker.")))
        :dispatch [:set-keys-for :left]})))
 
 (rf/reg-event-db
   :keywording-set-save-failed
   (fn [db [_ name failure]]
-    (assoc db :keywording-sets-error
-           (persist-failure-message name failure))))
+    (-> db
+        (assoc :keywording-sets-error
+               (persist-failure-message name failure))
+        (assoc :keywording-sets-message ""))))
 
 (rf/reg-event-db
   :request-delete-keywording-set
@@ -422,12 +458,30 @@
       (case (:action confirm)
         :overwrite
         (let [name     (:name confirm)
-              keywords (normalize-keywords (get-in db [:preferences :keyword-set]))]
-          {:db         (assoc db :keywording-sets-error "")
+              keywords (current-slots db)]
+          {:db         (-> db clear-set-status)
            :http-xhrio (put-set-request
                          db name keywords nil
                          [:keywording-set-overwritten name keywords]
                          [:keywording-set-save-failed name])})
+
+        :overwrite-in-slot
+        (let [name     (:name confirm)
+              shortcut (:shortcut confirm)
+              [db pending] (take-pending-save db)
+              keywords (current-slots db)
+              db       (clear-set-status db)]
+          (if pending
+            {:db         db
+             :http-xhrio (pending-put-request
+                           db pending
+                           [:create-in-slot-after-flush pending name shortcut keywords]
+                           [:create-in-slot-flush-failed pending])}
+            {:db         db
+             :http-xhrio (put-set-request
+                           db name keywords shortcut
+                           [:keywording-set-created-in-slot name keywords shortcut]
+                           [:keywording-set-create-in-slot-failed name shortcut])}))
 
         :delete
         (let [name            (:name confirm)
@@ -435,7 +489,7 @@
               cancel-pending? (= name (:name pending))]
           (when cancel-pending?
             (clear-autosave-timer!))
-          {:db         (cond-> (assoc db :keywording-sets-error "")
+          {:db         (cond-> (clear-set-status db)
                          cancel-pending? (dissoc :keyword-set-save-pending))
            :http-xhrio (http-request db :delete "/keywording-sets"
                                      {:name name}
@@ -449,11 +503,13 @@
   (fn [{:keys [db]} [_ name keywords _response]]
     (let [clear-pending? (= name (get-in db [:keyword-set-save-pending :name]))
           db             (cond-> (-> db
+                                     clear-set-status
                                      (assoc :keywording-sets
                                             (replace-set-keywords (:keywording-sets db)
                                                                   name
                                                                   keywords))
-                                     (assoc :keywording-sets-error ""))
+                                     (assoc :keywording-sets-message
+                                            (str "Overwrote keywording-set \"" name "\".")))
                            clear-pending? (dissoc :keyword-set-save-pending))]
       (when clear-pending?
         (clear-autosave-timer!))
@@ -463,9 +519,11 @@
 (rf/reg-event-db
   :keywording-set-delete-failed
   (fn [db [_ name failure]]
-    (assoc db :keywording-sets-error
-           (str "Could not delete keywording-set \"" name "\""
-                (status-suffix failure) "."))))
+    (-> db
+        (assoc :keywording-sets-error
+               (str "Could not delete keywording-set \"" name "\""
+                    (status-suffix failure) "."))
+        (assoc :keywording-sets-message ""))))
 
 (rf/reg-event-fx
   :keywording-set-deleted
@@ -473,16 +531,97 @@
     (let [pending? (:name (:keyword-set-save-pending db))
           loaded?  (= name (:loaded-keyword-set db))
           db       (-> db
+                       clear-set-status
                        (assoc :keywording-sets
                               (vec (remove #(= name (:name %))
                                            (:keywording-sets db))))
-                       (assoc :keywording-sets-error "")
+                       (assoc :keywording-sets-message
+                              (str "Deleted keywording-set \"" name "\"."))
                        (cond-> loaded? (assoc :loaded-keyword-set nil)))]
       (when (= name pending?)
         (clear-autosave-timer!))
       {:db       (cond-> db
                    (= name pending?) (dissoc :keyword-set-save-pending))
        :dispatch [:set-keys-for :left]})))
+
+;;; ---------------------------------------------------------------------------
+;;; Create current keywords as a new set directly in a slot
+
+(rf/reg-event-fx
+  :create-keywording-set-in-slot
+  (fn [{:keys [db]} [_ raw-name target-shortcut]]
+    (let [name (some-> raw-name str str/trim)]
+      (cond
+        (str/blank? name)
+        {:db (-> db
+                 (assoc :keywording-sets-error "Set name must not be blank.")
+                 (assoc :keywording-sets-message ""))}
+
+        (some #(= name (:name %)) (:keywording-sets db))
+        {:db (-> db
+                 (assoc :keywording-sets-message "")
+                 (assoc :keywording-set-confirm
+                        {:action   :overwrite-in-slot
+                         :name     name
+                         :shortcut target-shortcut}))}
+
+        :else
+        (let [[db pending] (take-pending-save db)
+              keywords     (current-slots db)
+              db           (clear-set-status db)]
+          (if pending
+            {:db         db
+             :http-xhrio (pending-put-request
+                           db pending
+                           [:create-in-slot-after-flush pending name target-shortcut keywords]
+                           [:create-in-slot-flush-failed pending])}
+            {:db         db
+             :http-xhrio (put-set-request
+                           db name keywords target-shortcut
+                           [:keywording-set-created-in-slot name keywords target-shortcut]
+                           [:keywording-set-create-in-slot-failed name target-shortcut])}))))))
+
+(rf/reg-event-fx
+  :create-in-slot-after-flush
+  (fn [{:keys [db]} [_ pending name target-shortcut keywords _response]]
+    (let [db (apply-pending-persisted db pending)]
+      {:db         db
+       :http-xhrio (put-set-request
+                     db name keywords target-shortcut
+                     [:keywording-set-created-in-slot name keywords target-shortcut]
+                     [:keywording-set-create-in-slot-failed name target-shortcut])})))
+
+(rf/reg-event-db
+  :create-in-slot-flush-failed
+  (fn [db [_ pending failure]]
+    (-> db
+        (assoc :keywording-sets-error
+               (str (persist-failure-message (:name pending) failure)
+                    " Creation was aborted."))
+        (assoc :keywording-sets-message ""))))
+
+(rf/reg-event-fx
+  :keywording-set-created-in-slot
+  (fn [{:keys [db]} [_ name keywords shortcut _response]]
+    (let [sets (apply-set-in-slot (:keywording-sets db) name keywords shortcut)]
+      {:db       (-> db
+                     clear-set-status
+                     (assoc :keywording-sets sets)
+                     (assoc :keywording-sets-message
+                            (str "Saved \"" name "\" in slot \"" shortcut
+                                 "\" and loaded it."))
+                     (assoc :loaded-keyword-set name)
+                     (assoc :keywording-set-picker nil)
+                     (assoc :keywording-set-confirm nil))
+       :dispatch [:set-keys-for :left]})))
+
+(rf/reg-event-db
+  :keywording-set-create-in-slot-failed
+  (fn [db [_ name _shortcut failure]]
+    (-> db
+        (assoc :keywording-sets-error
+               (persist-failure-message name failure))
+        (assoc :keywording-sets-message ""))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Rename
@@ -498,7 +637,7 @@
     (assoc db :keywording-set-renaming nil)))
 
 (rf/reg-event-fx
-  :rename-keywording-set
+  :rename-keyword-set
   (fn [{:keys [db]} [_ from to]]
     (let [from (some-> from str str/trim)
           to   (some-> to str str/trim)]
@@ -522,11 +661,12 @@
 
         :else
         (let [[db pending] (take-pending-save db)
-              db           (assoc-in db [:keywording-set-renaming :error] "")]
+              db           (clear-set-status
+                             (assoc-in db [:keywording-set-renaming :error] ""))]
           (if pending
             {:db         db
-             :http-xhrio (put-set-request
-                           db (:name pending) (:keywords pending) nil
+             :http-xhrio (pending-put-request
+                           db pending
                            [:rename-keyword-set-after-flush pending from to]
                            [:rename-keyword-set-flush-failed pending from to])}
             {:db         db
@@ -560,9 +700,11 @@
                       vec)
           loaded (:loaded-keyword-set db)]
       {:db       (cond-> (-> db
+                             clear-set-status
                              (assoc :keywording-sets sets)
-                             (assoc :keywording-sets-error "")
-                             (assoc :keywording-set-renaming nil))
+                             (assoc :keywording-set-renaming nil)
+                             (assoc :keywording-sets-message
+                                    (str "Renamed \"" from "\" to \"" to "\".")))
                    (= loaded from) (assoc :loaded-keyword-set to))
        :dispatch [:set-keys-for :left]})))
 
@@ -574,22 +716,28 @@
                     (str "Could not rename keywording-set \"" from "\""
                          (status-suffix failure) "."))
           renaming (:keywording-set-renaming db)]
-      (cond-> (assoc db :keywording-sets-error message)
+      (cond-> (-> db
+                  (assoc :keywording-sets-error message)
+                  (assoc :keywording-sets-message ""))
         (and renaming (= from (:from renaming)))
         (assoc-in [:keywording-set-renaming :error] message)))))
 
 ;;; ---------------------------------------------------------------------------
-;;; Slot assignment and picker
+;;; Slot assignment, clear and picker
 
 (rf/reg-event-db
   :open-keywording-set-picker
   (fn [db [_ target-shortcut]]
-    (assoc db :keywording-set-picker {:target-shortcut target-shortcut})))
+    (-> db
+        clear-set-status
+        (assoc :keywording-set-picker {:target-shortcut target-shortcut}))))
 
 (rf/reg-event-db
   :open-keywording-set-picker-manage
   (fn [db _]
-    (assoc db :keywording-set-picker {:target-shortcut nil})))
+    (-> db
+        clear-set-status
+        (assoc :keywording-set-picker {:target-shortcut nil}))))
 
 (rf/reg-event-db
   :close-keywording-set-picker
@@ -600,10 +748,8 @@
   :assign-keywording-set-slot
   (fn [{:keys [db]} [_ name shortcut]]
     (if (str/blank? (str name))
-      {}
-      {:db         (-> db
-                       (assoc :keywording-set-picker nil)
-                       (assoc :keywording-sets-error ""))
+      {:db (assoc db :keywording-sets-error "Set name must not be blank.")}
+      {:db         (clear-set-status db)
        :http-xhrio (http-request db :put "/keywording-sets/slot"
                                  {:name name :shortcut shortcut}
                                  [:keywording-set-slot-assigned name shortcut]
@@ -625,13 +771,57 @@
                     (sort-by :name)
                     vec)]
       {:db       (-> db
+                     clear-set-status
                      (assoc :keywording-sets sets)
-                     (assoc :keywording-sets-error ""))
+                     (assoc :keywording-sets-message
+                            (str "Assigned \"" name "\" to slot \"" shortcut "\"."))
+                     (assoc :keywording-set-picker nil))
        :dispatch [:set-keys-for :left]})))
 
 (rf/reg-event-db
   :keywording-set-slot-assign-failed
   (fn [db [_ name shortcut failure]]
-    (assoc db :keywording-sets-error
-           (str "Could not assign keywording-set \"" name "\" to slot \""
-                shortcut "\"" (status-suffix failure) "."))))
+    (-> db
+        (assoc :keywording-sets-error
+               (str "Could not assign keywording-set \"" name "\" to slot \""
+                    shortcut "\"" (status-suffix failure) "."))
+        (assoc :keywording-sets-message ""))))
+
+(rf/reg-event-fx
+  :clear-keywording-set-slot
+  (fn [{:keys [db]} [_ shortcut]]
+    (if-let [set-entry (some #(when (= shortcut (:shortcut %)) %) (:keywording-sets db))]
+      (let [name (:name set-entry)]
+        {:db         (clear-set-status db)
+         :http-xhrio (http-request db :put "/keywording-sets/slot"
+                                   {:name name}
+                                   [:keywording-set-slot-cleared name shortcut]
+                                   [:keywording-set-slot-clear-failed name shortcut])})
+      {:db db})))
+
+(rf/reg-event-fx
+  :keywording-set-slot-cleared
+  (fn [{:keys [db]} [_ name shortcut _response]]
+    (let [sets (->> (:keywording-sets db)
+                    (map (fn [set]
+                           (if (= name (:name set))
+                             (assoc set :shortcut nil)
+                             set)))
+                    (sort-by :name)
+                    vec)]
+      {:db       (-> db
+                     clear-set-status
+                     (assoc :keywording-sets sets)
+                     (assoc :keywording-sets-message
+                            (str "Cleared slot \"" shortcut "\"; \"" name
+                                 "\" remains stored but unassigned.")))
+       :dispatch [:set-keys-for :left]})))
+
+(rf/reg-event-db
+  :keywording-set-slot-clear-failed
+  (fn [db [_ name shortcut failure]]
+    (-> db
+        (assoc :keywording-sets-error
+               (str "Could not clear slot \"" shortcut "\" for keywording-set \""
+                    name "\"" (status-suffix failure) "."))
+        (assoc :keywording-sets-message ""))))
