@@ -20,18 +20,23 @@
        :style {:font-weight (if (seq loaded-set) "bold" "normal")}]
       [:div {:class "keywording-scroll"
              :style {:flex        "1 1 auto"
+                     :display     "flex"
+                     :flex-direction "column"
                      :overflow-y  "auto"
                      :overflow-x  "hidden"
                      :min-height  "0px"
                      :padding-right "4px"}}
-       [components/keyword-slots]
-       [components/current-keywords-row]
-       [:div {:style {:font-size "0.75em"
-                      :color     "#bbb"
-                      :margin    "6px 0px 2px 0px"
-                      :border-top "1px solid #666"
-                      :padding-top "4px"}}
-        "Keywording-set slots"]
-       [components/keywording-set-slots]
-       [components/keywording-set-status]]
+       [:div {:style {:flex "0 0 auto"}}
+        [components/keyword-slots]
+        [components/current-keywords-row]]
+       [:div {:style {:flex "1 1 auto" :min-height "8px"}}]
+       [:div {:style {:flex "0 0 auto"}}
+        [:div {:style {:font-size "0.75em"
+                       :color     "#bbb"
+                       :margin    "6px 0px 2px 0px"
+                       :border-top "1px solid #666"
+                       :padding-top "4px"}}
+         "Keywording-set slots"]
+        [components/keywording-set-slots]
+        [components/keywording-set-status]]]
       [components/footer-buttons]]]))
