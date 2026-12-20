@@ -79,6 +79,11 @@ asdfg zxcvb | add keyword to focused or selected pics
 u           | show buttons for all currently used keywords
 hjkl; nmiop | switch to specified key set
 
+Keywording shortcuts work while either the left or right panel is focused
+whenever the Keywording screen is shown on the left. Picture navigation,
+selection, display rotation and rating keys keep priority on the right panel;
+Return rotates the picture display there instead of closing popovers.
+
 
 ## Installation
 

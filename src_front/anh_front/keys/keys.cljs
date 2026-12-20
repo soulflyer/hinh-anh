@@ -189,18 +189,21 @@
    [[:rotate-display]
     [{:keyCode (key-codes "return")}]]])
 
-(def keywording-keys
+(def keywording-edit-keys
   [[[:toggle-keywording-edit-mode]
     [{:keyCode (key-codes "e")
       :ctrlKey true}]]
    [[:toggle-keywording-edit-mode]
     [{:keyCode (key-codes "e")
       :shiftKey true}]]
-   [[:close-popovers]
-    [{:keyCode (key-codes "return")}]]
    [[:toggle-button-show atoms/save-keyword-set-show]
     [{:keyCode (key-codes "s")
       :ctrlKey true}]]])
+
+(def keywording-keys
+  (conj keywording-edit-keys
+        [[:close-popovers]
+         [{:keyCode (key-codes "return")}]]))
 
 (def project-key-set
   {:event-keys (into common-keys project-keys)
@@ -223,26 +226,40 @@
    :always-listen-keys [{:keyCode 13}]})
 
 
+;; On the pictures panel, keep picture navigation and display rotation, but
+;; also allow keywording shortcuts while the keywording screen is displayed
+;; on the left. Return stays bound to rotate-display here rather than
+;; close-popovers.
+(defn picture-keywording-key-set
+  []
+  {:event-keys (vec (concat common-keys
+                            picture-keys
+                            keywording-edit-keys
+                            (generate-keywording-shortcut-keys)
+                            (generate-keywording-set-shortcut-keys)))
+   :prevent-default-keys prevent-keys
+   :always-listen-keys always-listen-keys})
+
 ;; TODO test this. Why does it throw errors in the console
 (defn keywording-key-set
   []
-  {:event-keys (reduce into
-                       [common-keys
-                        ;;                     picture-keys
-                        keywording-keys
-                        (generate-keywording-shortcut-keys)
-                        (generate-keywording-set-shortcut-keys)])
+  {:event-keys (vec (concat common-keys
+                            ;; picture-keys
+                            keywording-keys
+                            (generate-keywording-shortcut-keys)
+                            (generate-keywording-set-shortcut-keys)))
    :prevent-default-keys prevent-keys
    :always-listen-keys always-listen-keys})
 
 (defn key-rules
   [panel]
   (case panel
-    :projects   project-key-set
-    :pictures   picture-key-set
-    :details    details-key-set
-    :keywords   keywords-key-set
-    :keywording (keywording-key-set)
+    :projects            project-key-set
+    :pictures            picture-key-set
+    :pictures-keywording (picture-keywording-key-set)
+    :details             details-key-set
+    :keywords            keywords-key-set
+    :keywording          (keywording-key-set)
     project-key-set))
 
 (comment

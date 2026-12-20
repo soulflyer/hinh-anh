@@ -2,6 +2,12 @@
   (:require [anh-front.keys.key-codes :refer [key-codes]]
             [re-frame.core            :as rf]))
 
+(defn- shortcut-modifiers
+  []
+  {:ctrlKey false
+   :metaKey false
+   :altKey  false})
+
 (defn generate-keywording-shortcut-keys
   []
   (let [rows @(rf/subscribe [:keyword-slot-rows])]
@@ -12,11 +18,13 @@
                         (some? (key-codes shortcut)))))
          (mapcat (fn [{:keys [keyword shortcut]}]
                    [[[:add-keyword-to-photos keyword]
-                     [{:keyCode (key-codes shortcut)
-                       :shiftKey false}]]
+                     [(assoc (shortcut-modifiers)
+                             :keyCode (key-codes shortcut)
+                             :shiftKey false)]]
                     [[:delete-keyword-from-photos keyword]
-                     [{:keyCode (key-codes shortcut)
-                       :shiftKey true}]]]))
+                     [(assoc (shortcut-modifiers)
+                             :keyCode (key-codes shortcut)
+                             :shiftKey true)]]]))
          (vec))))
 
 (defn generate-keywording-set-shortcut-keys
@@ -25,7 +33,8 @@
     (vec (for [{:keys [name shortcut]} rows
                :when (and name shortcut (some? (key-codes shortcut)))]
            [[:set-keyword-set-by-name name]
-            [{:keyCode (key-codes shortcut)}]]))))
+            [(assoc (shortcut-modifiers)
+                    :keyCode (key-codes shortcut))]]))))
 
 (comment
   @(rf/subscribe [:keyword-slot-rows])

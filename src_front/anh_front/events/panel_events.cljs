@@ -45,7 +45,7 @@
   :set-left-panel
   (fn [{:keys [db]} [_ new-panel]]
     {:db (assoc db :left-panel-display new-panel)
-     :dispatch [:set-keys new-panel]}))
+     :dispatch [:set-keys-for :left]}))
 
 (rf/reg-event-fx
   :rotate-left-panel
@@ -59,7 +59,6 @@
                               (mod (inc focus-num)
                                    (count @left-panel-map)))]
       {:dispatch-n [[:set-left-panel new-panel]
-                    [:set-keys new-panel]
                     [:set-html-focus "panel-1"]
                     [:store-preferences]]})))
 

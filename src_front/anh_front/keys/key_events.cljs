@@ -12,10 +12,13 @@
 
 (rf/reg-event-fx
   :set-keys-for
-  (fn [_ [_ panel]]
-    (let [left-panel-display (rf/subscribe [:left-panel-display])
-          keys               (case panel
-                               :left @left-panel-display
-                               :pictures :pictures)]
-      (println (str "set-keys-for: " panel))
+  (fn [{:keys [db]} [_ _panel]]
+    (let [panel-focus        (:panel-focus db)
+          left-panel-display (:left-panel-display db)
+          keys               (if (= :pictures panel-focus)
+                               (if (= :keywording left-panel-display)
+                                 :pictures-keywording
+                                 :pictures)
+                               left-panel-display)]
+      (println (str "set-keys-for: " panel-focus " / " left-panel-display))
       {:dispatch [:set-keys keys]})))
