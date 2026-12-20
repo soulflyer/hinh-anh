@@ -9,11 +9,13 @@
 (def always-listen-keys
   [{:keyCode (key-codes "esc")}
    ;; {:keyCode (key-codes "space")}
-   {:keyCode (key-codes "return")}])
+   {:keyCode (key-codes "return")}
+   {:keyCode (key-codes "f1")}])
 
 (def prevent-keys
   [{:keyCode 65
-    :ctrlKey true}])
+    :ctrlKey true}
+   {:keyCode (key-codes "f1")}])
 
 (def common-keys
   [[[:inc-picture-columns]
@@ -37,6 +39,8 @@
    [[:open-pictures]
     [{:keyCode (key-codes "o")
       :metaKey true}]]
+   [[:toggle-help]
+    [{:keyCode (key-codes "f1")}]]
    [[:toggle-help]
     [{:keyCode (key-codes "/")
       :shiftKey true}]]

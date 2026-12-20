@@ -51,7 +51,8 @@
    "space"  32
    "return" 13
    "delete" 8
-   "esc"    27})
+   "esc"    27
+   "f1"     112})
 
 (def key-vals
   (map-invert key-codes))

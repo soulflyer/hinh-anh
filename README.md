@@ -36,6 +36,7 @@ At the moment these are hardcoded, although it's fairly easy to change that if y
 key  | action
 ----:|:-----------
 /    | switch between left and right panels
+F1   | show/hide the right-hand help panel
 q    | switch left panel between the various screens
 
 ### Pictures
