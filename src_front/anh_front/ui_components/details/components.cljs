@@ -79,6 +79,8 @@
             [[rc/md-icon-button
               :md-icon-name "zmdi-delete"
               :size :smaller
+              :tooltip (str "Remove keyword \"" keyword "\" from photo")
+              :tooltip-position :right-center
               :on-click #(rf/dispatch [:delete-keyword-from-photo [pic-path keyword %]])]
              [rc/label
               :style {:margin "2px 3px 0px 0px"}

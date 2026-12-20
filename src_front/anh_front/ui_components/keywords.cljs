@@ -42,4 +42,5 @@
           (popover/purge-keywords)
           (popover/goto-project project)
           (popover/json-export @dive-centre)
-          (pc/anchor-icon "zmdi-refresh" #(rf/dispatch [:load-keyword-tree]))]]])]))
+          (pc/anchor-icon "zmdi-refresh" #(rf/dispatch [:load-keyword-tree])
+                          "Refresh keyword tree")]]])]))

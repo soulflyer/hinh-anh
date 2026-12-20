@@ -9,7 +9,7 @@
   [rc/popover-anchor-wrapper
    :showing? showing-atom
    :position :above-center
-   :anchor (pc/anchor-icon icon #(swap! showing-atom not))
+   :anchor (pc/anchor-icon icon #(swap! showing-atom not) title)
    :popover (pc/popover
               title
               [rc/v-box
@@ -28,7 +28,7 @@
     [rc/popover-anchor-wrapper
      :showing? showing-atom
      :position :above-center
-     :anchor (pc/anchor-icon icon #(swap! showing-atom not))
+     :anchor (pc/anchor-icon icon #(swap! showing-atom not) title)
      :popover (pc/popover
                 title
                 [rc/v-box
