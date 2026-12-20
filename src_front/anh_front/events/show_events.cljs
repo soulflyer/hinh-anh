@@ -28,6 +28,12 @@
   (fn [db _]
     (update db :keywording-edit-mode? not)))
 
+(rf/reg-event-fx
+  :exit-keywording-edit-mode
+  (fn [{:keys [db]} _]
+    {:db       (assoc db :keywording-edit-mode? false)
+     :dispatch [:close-popovers]}))
+
 (rf/reg-event-db
   :picture-filter-stars
   (fn [db [_ stars]]

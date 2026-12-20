@@ -66,59 +66,138 @@
                    :font-size     "0.88em"}}
      "Empty"]))
 
+(defn- keyword-suggestions
+  [all-keywords value]
+  (let [query (str/lower-case (str/trim (or value "")))]
+    (->> all-keywords
+         (filter #(and (string? %)
+                       (not (str/blank? %))
+                       (or (str/blank? query)
+                           (str/includes? (str/lower-case %) query))))
+         distinct
+         (take 20)
+         vec)))
+
 (defn- keyword-slot-input
-  [index keyword]
-  (let [focused? (reagent/atom false)
-        draft    (reagent/atom (or keyword ""))]
-    (fn [index keyword]
-      (let [kw           (or keyword "")
-            current      (if @focused? @draft kw)
-            header-bg    @(rf/subscribe [:details-header-background])
-            textbox-bg   @(rf/subscribe [:details-textbox-background])
-            all-keywords @(rf/subscribe [:keyword-list])
-            query        (str/lower-case (str/trim current))
-            suggestions  (->> all-keywords
-                              (filter #(and (string? %)
-                                            (not (str/blank? %))
-                                            (or (str/blank? query)
-                                                (str/includes? (str/lower-case %) query))))
-                              distinct
-                              (take 20)
-                              vec)
-            commit       (fn []
-                           (when @focused?
+  [index keyword slot-count]
+  (let [focused?   (reagent/atom false)
+        draft      (reagent/atom (or keyword ""))
+        menu-open? (reagent/atom false)
+        selected   (reagent/atom nil)]
+    (fn [index keyword slot-count]
+      (let [kw             (or keyword "")
+            current        (if @focused? @draft kw)
+            header-bg      @(rf/subscribe [:details-header-background])
+            textbox-bg     @(rf/subscribe [:details-textbox-background])
+            shortcut-color @(rf/subscribe [:shortcut-highlight])
+            all-keywords   @(rf/subscribe [:keyword-list])
+            suggestions    (keyword-suggestions all-keywords current)
+            menu-visible?  (and @focused? @menu-open? (seq suggestions))
+            selected-index (when (and menu-visible?
+                                      (some? @selected)
+                                      (< @selected (count suggestions)))
+                             @selected)
+            commit-value   (fn [value]
+                             (when @focused?
+                               (reset! focused? false)
+                               (reset! menu-open? false)
+                               (reset! selected nil)
+                               (let [new-value (str/trim (or value @draft))]
+                                 (when (not= new-value kw)
+                                   (rf/dispatch [:set-keyword-slot index (or value @draft)])))))
+            commit         (fn [] (commit-value @draft))
+            accept         (fn [active-suggestions menu-open]
+                             (if (and menu-open
+                                      (some? @selected)
+                                      (< @selected (count active-suggestions)))
+                               (commit-value (nth active-suggestions @selected))
+                               (commit)))
+            cancel         (fn []
                              (reset! focused? false)
-                             (let [new-value (str/trim @draft)]
-                               (when (not= new-value kw)
-                                 (rf/dispatch [:set-keyword-slot index @draft])))))
-            cancel       (fn []
-                           (reset! focused? false)
-                           (reset! draft kw))
-            list-id      (str "keyword-slot-suggestions-" index)]
-        [:span {:style {:flex "1 1 auto" :min-width "0px" :display "inline-flex"}}
+                             (reset! menu-open? false)
+                             (reset! selected nil)
+                             (reset! draft kw))
+            move-slot      (fn [direction]
+                             (let [target-index (+ index direction)]
+                               (when (and (<= 0 target-index)
+                                          (< target-index slot-count))
+                                 (when-let [target (js/document.getElementById
+                                                    (str "keyword-slot-input-" target-index))]
+                                   (.focus target)))))
+            select-item    (fn [suggestions direction]
+                             (let [n       (count suggestions)
+                                   current (when (and (some? @selected)
+                                                      (< @selected n))
+                                             @selected)]
+                               (reset! selected
+                                       (if (nil? current)
+                                         (if (neg? direction) (dec n) 0)
+                                         (mod (+ current direction) n)))))
+            list-id        (str "keyword-slot-suggestions-" index)]
+        [:span {:class "keyword-slot-input-wrap"
+                :style {:position "relative"
+                        :flex     "1 1 auto"
+                        :min-width "0px"
+                        :display  "inline-flex"}}
          [:input
           {:type "text"
+           :class "keyword-slot-input"
+           :id (str "keyword-slot-input-" index)
            :value current
-           :list list-id
+           :auto-complete "off"
            :placeholder (if keyword "" "Empty")
+           :role "combobox"
+           :aria-autocomplete "list"
+           :aria-expanded (if menu-visible? "true" "false")
+           :aria-controls list-id
+           :aria-activedescendant (when selected-index
+                                    (str list-id "-option-" selected-index))
            :on-focus (fn [_]
                        (reset! draft kw)
-                       (reset! focused? true))
+                       (reset! focused? true)
+                       (reset! menu-open? false)
+                       (reset! selected nil))
            :on-change (fn [e]
                         (reset! focused? true)
-                        (reset! draft (.-value (.-target e))))
-           :on-blur (fn [_] (commit))
+                        (reset! draft (.-value (.-target e)))
+                        (reset! menu-open? true)
+                        (reset! selected nil))
+           :on-blur (fn [_]
+                      (reset! menu-open? false)
+                      (reset! selected nil)
+                      (commit))
            :on-key-down (fn [e]
-                          (let [code (.-keyCode e)]
+                          (let [code (.-keyCode e)
+                                active-suggestions (keyword-suggestions all-keywords @draft)
+                                menu-open (and @menu-open? (seq active-suggestions))]
                             (cond
-                              (= code 13) (do
-                                            (.preventDefault e)
-                                            (.stopPropagation e)
-                                            (commit))
-                              (= code 27) (do
-                                            (.preventDefault e)
-                                            (.stopPropagation e)
-                                            (cancel)))))
+                              (or (= code 38) (= code 40))
+                              (do
+                                (.preventDefault e)
+                                (.stopPropagation e)
+                                (if menu-open
+                                  (select-item active-suggestions (if (= code 38) -1 1))
+                                  (move-slot (if (= code 38) -1 1))))
+
+                              (= code 13)
+                              (do
+                                (.preventDefault e)
+                                (.stopPropagation e)
+                                (accept active-suggestions menu-open))
+
+                              (= code 27)
+                              (do
+                                (.preventDefault e)
+                                (.stopPropagation e)
+                                (cancel)
+                                (rf/dispatch [:exit-keywording-edit-mode]))
+
+                              (and (= code 69) (.-ctrlKey e))
+                              (do
+                                (.preventDefault e)
+                                (.stopPropagation e)
+                                (accept active-suggestions menu-open)
+                                (rf/dispatch [:exit-keywording-edit-mode])))))
            :style {:width         "100%"
                    :height        "1.5em"
                    :padding       "0px 3px"
@@ -126,13 +205,48 @@
                    :border        (str "solid 1px " header-bg)
                    :border-radius "3px"
                    :font-size     "0.95em"}}]
-         [:datalist {:id list-id}
-          (for [suggestion suggestions]
-            ^{:key suggestion}
-            [:option {:value suggestion}])]]))))
+         (when menu-visible?
+           [:div {:class "keyword-slot-suggestions"
+                  :id list-id
+                  :role "listbox"
+                  :style {:position   "absolute"
+                          :top        "100%"
+                          :left       "0"
+                          :right      "0"
+                          :z-index    "100"
+                          :margin-top "1px"
+                          :max-height "220px"
+                          :overflow-y "auto"
+                          :background textbox-bg
+                          :border     (str "solid 1px " header-bg)
+                          :border-radius "3px"
+                          :box-shadow "0 2px 6px rgba(0, 0, 0, 0.45)"}}
+            (doall
+             (for [[pos suggestion] (map-indexed vector suggestions)]
+               ^{:key suggestion}
+               [:div {:class (str "keyword-slot-suggestion"
+                                  (when (= pos selected-index) " selected"))
+                      :id (str list-id "-option-" pos)
+                      :role "option"
+                      :aria-selected (if (= pos selected-index) "true" "false")
+                      :title suggestion
+                      :on-mouse-down (fn [e]
+                                       (.preventDefault e)
+                                       (commit-value suggestion))
+                      :on-mouse-enter (fn [_] (reset! selected pos))
+                      :style {:padding      "1px 4px"
+                              :cursor       "pointer"
+                              :white-space  "nowrap"
+                              :overflow     "hidden"
+                              :text-overflow "ellipsis"
+                              :background   (when (= pos selected-index)
+                                              shortcut-color)
+                              :color        (when (= pos selected-index)
+                                              "#ffffff")}}
+                suggestion]))])]))))
 
 (defn keyword-slot-row
-  [index shortcut keyword edit-mode?]
+  [index shortcut keyword edit-mode? slot-count]
   (let [occupied? (some? keyword)]
     [:div {:style {:display     "flex"
                    :align-items "center"
@@ -142,7 +256,7 @@
      [shortcut-label shortcut]
      (if edit-mode?
        [:div {:style {:display "flex" :align-items "center" :flex "1 1 auto" :min-width "0px"}}
-        [keyword-slot-input index keyword]
+        [keyword-slot-input index keyword slot-count]
         (if occupied?
           [rc/md-icon-button
            :md-icon-name "zmdi-minus"
@@ -166,7 +280,7 @@
              :style {:margin-bottom "4px"}}
        (for [{:keys [index shortcut keyword]} rows]
          ^{:key (str "keyword-slot-" index)}
-         [keyword-slot-row index shortcut keyword edit?])]
+         [keyword-slot-row index shortcut keyword edit? (count rows)])]
       [:p {:style {:color "#888" :font-style "italic"}}
        "No keyword slots configured."])))
 

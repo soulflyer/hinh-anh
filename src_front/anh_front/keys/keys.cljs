@@ -100,7 +100,7 @@
    [[:rating 0]
     [{:keyCode (key-codes "0")
       :ctrlKey false}]]
-   [[:close-popovers]
+   [[:exit-keywording-edit-mode]
     [{:keyCode (key-codes "esc")}]]])
 
 (def details-keys
