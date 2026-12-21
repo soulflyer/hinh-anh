@@ -5,6 +5,15 @@
             [re-frame.core :as rf]))
 
 (rf/reg-event-fx
+  :keyword-tree-changed
+  (fn [{:keys [db]} [_ response]]
+    {:db (-> db
+             (assoc :loading? false)
+             (assoc :error response))
+     :dispatch-n [[:load-keyword-list]
+                  [:load-keyword-tree]]}))
+
+(rf/reg-event-fx
   :set-sample
   (fn [{:keys [db]} [_ _]]
     (let [api-root (rf/subscribe [:api-root])
@@ -37,14 +46,12 @@
         :uri             (str @api-root "/keywords/" (url/url-encode (last @kw)))
         :format          (ajax/json-request-format)
         :response-format (ajax/json-response-format {:keywords? true})
-        :on-success      [:simple-response]
+        :on-success      [:keyword-tree-changed]
         :on-failure      [:load-fail "delete-focused-keyword"]}
        :db (-> db
                (assoc :loading? true)
                (assoc :error (str "Deleting keyword " (last @kw))))
-       :dispatch-n [[:load-keyword-list]
-                    [:load-keyword-tree]
-                    [:close-popovers]]})))
+       :dispatch [:close-popovers]})))
 
 (rf/reg-event-fx
   :add-to-focused-keyword
@@ -60,14 +67,12 @@
         :params          {:keyword kw :parent parent}
         :format          (ajax/json-request-format)
         :response-format (ajax/json-response-format {:keywords? true})
-        :on-success      [:simple-response]
+        :on-success      [:keyword-tree-changed]
         :on-failure      [:load-fail "{add-to-focused-keyword}"]}
        :db (-> db
                (assoc :loading? true)
                (assoc :error (str "Added " kw " to " parent)))
-       :dispatch-n [[:load-keyword-list]
-                    [:load-keyword-tree]
-                    [:close-popovers]]})))
+       :dispatch [:close-popovers]})))
 
 (rf/reg-event-fx
   :move-focused-keyword

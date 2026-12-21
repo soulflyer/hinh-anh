@@ -2,17 +2,33 @@
   "Response handlers for the keyword tree, keyword list and keyword path."
   (:require [anh-front.keyword-tree :as keyword-tree]
             [cognitect.transit     :as transit]
-            [re-frame.core         :as rf]))
+            [re-frame.core         :as rf]
+            [reagent.core          :as reagent]))
 
-(rf/reg-event-db
+(rf/reg-fx
+  :restore-keyword-tree-scroll
+  (fn [scroll-top]
+    (when (some? scroll-top)
+      (reagent/after-render
+        (fn []
+          (let [el (.getElementById js/document "keyword-tree-scroller")]
+            (when el
+              (set! (.-scrollTop el) scroll-top))))))))
+
+(rf/reg-event-fx
   :keywords-response
-  (fn [db [_ response]]
+  (fn [{:keys [db]} [_ response]]
     (let [reader (transit/reader :json)
-          resp   (transit/read reader response)]
-      (-> db
-          (assoc :keyword-loading? false)
-          (assoc :error "Keywords loaded")
-          (assoc :keyword-tree (keyword-tree/tree-data resp))))))
+          resp   (transit/read reader response)
+          el     (.getElementById js/document "keyword-tree-scroller")
+          scroll-top (when el (.-scrollTop el))]
+      {:db (-> db
+               (assoc :keyword-loading? false)
+               (assoc :error "Keywords loaded")
+               (assoc :keyword-tree
+                      (-> (keyword-tree/tree-data resp)
+                          (keyword-tree/restore-state (:keyword-tree db)))))
+       :restore-keyword-tree-scroll scroll-top})))
 
 (rf/reg-event-db
   :keyword-list-response

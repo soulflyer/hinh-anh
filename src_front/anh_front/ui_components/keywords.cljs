@@ -23,6 +23,7 @@
            project-path  (helpers/vector->path project)
            dive-centre   (rf/subscribe [:dive-centre])]
        [[rc/scroller
+         :attr {:id "keyword-tree-scroller"}
          :child
          (tree/root
            (for [kw (get-in @tree [:children])]
