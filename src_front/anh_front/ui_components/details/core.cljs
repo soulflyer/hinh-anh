@@ -1,6 +1,5 @@
 (ns anh-front.ui-components.details.core
-  (:require [anh-front.helpers                           :as helpers]
-            [anh-front.ui-components.details.components :as components]
+  (:require [anh-front.ui-components.details.components :as components]
             [anh-front.ui-components.details.helper     :as helper]
             [anh-front.ui-components.styles             :as styles]
             [re-com.core                                :as rc]
@@ -17,9 +16,7 @@
         iso                  (get @pic "ISO-Speed-Ratings")
         keywords             (get @pic "Keywords")
         lens                 (get @pic "Lens")
-        shutter              (get @pic "Exposure-Time")
-        project              (when (seq @pic-path)
-                               (vec (butlast (helpers/path->vector @pic-path))))]
+        shutter              (get @pic "Exposure-Time")]
     (rc/v-box
       :attr {:on-click #(rf/dispatch [:set-panel-focus :left])}
       :style {:padding-left "5px"}
@@ -33,11 +30,11 @@
           :justify :between
           :align :center
           :children [[:p @pic-path]
-                     (when project
+                     (when (seq @pic-path)
                        [rc/button
                         :label "Project"
                         :style (styles/button)
-                        :on-click #(rf/dispatch [:go-to-project project])])]]
+                        :on-click #(rf/dispatch [:go-to-focused-project])])]]
          [rc/line]
          [:h3 {:style {:margin "5px 0px 3px"}} camera]
          (when lens [:p lens])

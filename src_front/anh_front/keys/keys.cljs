@@ -15,6 +15,8 @@
 (def prevent-keys
   [{:keyCode 65
     :ctrlKey true}
+   {:keyCode (key-codes "p")
+    :ctrlKey true}
    {:keyCode (key-codes "f1")}])
 
 (def common-keys
@@ -36,6 +38,9 @@
    [[:open-project-external]
     [{:keyCode (key-codes "p")
       :metaKey true}]]
+   [[:go-to-focused-project]
+    [{:keyCode (key-codes "p")
+      :ctrlKey true}]]
    [[:open-pictures]
     [{:keyCode (key-codes "o")
       :metaKey true}]]

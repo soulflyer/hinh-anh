@@ -1,5 +1,6 @@
 (ns anh-front.events.project-events
-  (:require [anh-front.tree.tree :as tree]
+  (:require [anh-front.helpers :as helpers]
+            [anh-front.tree.tree :as tree]
             [re-frame.core :as rf]))
 
 (rf/reg-event-fx
@@ -42,6 +43,14 @@
      :dispatch-n [[:set-left-panel :projects]
                   [:load-pictures-for-project path]
                   [:expand-path [:project-tree path]]]}))
+
+(rf/reg-event-fx
+  :go-to-focused-project
+  (fn [{:keys [db]} _]
+    (let [pic-path (get-in db [:picture-list :focus])]
+      (if (seq pic-path)
+        {:dispatch [:go-to-project (vec (butlast (helpers/path->vector pic-path)))]}
+        {}))))
 
 (rf/reg-event-fx
   :go-to-saved-project

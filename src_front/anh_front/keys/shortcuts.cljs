@@ -85,6 +85,7 @@
     :clear-all "Clear picture selection"
     :select-all "Select all pictures"
     :open-project-external "Open project externally"
+    :go-to-focused-project "Go to focused photo's project"
     :open-pictures "Open selected pictures externally"
     :toggle-help "Toggle help panel"
     :next-panel "Switch panel focus"
