@@ -1,8 +1,9 @@
 (ns anh-front.events.api-events.keyword-edit-api-events
   "The events used to edit the keyword tree."
-  (:require [ajax.core     :as ajax]
-            [cemerick.url  :as url]
-            [re-frame.core :as rf]))
+  (:require [ajax.core      :as ajax]
+            [cemerick.url   :as url]
+            [clojure.string :as str]
+            [re-frame.core  :as rf]))
 
 (rf/reg-event-fx
   :keyword-tree-changed
@@ -56,23 +57,26 @@
 (rf/reg-event-fx
   :add-to-focused-keyword
   (fn [{:keys [db]} [_ kw]]
-    (let [api-root (rf/subscribe [:api-root])
-          focus    (rf/subscribe [:keyword-focus])
-          parent   (or (last @focus) "Root")]
-      (println (str "%%%%%%%%%% add " kw " to " parent))
-      {:http-xhrio
-       {:method          :post
-        :cross-origin    true
-        :uri             (str @api-root "/keywords")
-        :params          {:keyword kw :parent parent}
-        :format          (ajax/json-request-format)
-        :response-format (ajax/json-response-format {:keywords? true})
-        :on-success      [:keyword-tree-changed]
-        :on-failure      [:load-fail "{add-to-focused-keyword}"]}
-       :db (-> db
-               (assoc :loading? true)
-               (assoc :error (str "Added " kw " to " parent)))
-       :dispatch [:close-popovers]})))
+    (let [kw (str/trim (or kw ""))]
+      (if (str/blank? kw)
+        {:dispatch [:close-popovers]}
+        (let [api-root (rf/subscribe [:api-root])
+              focus    (rf/subscribe [:keyword-focus])
+              parent   (or (last @focus) "Root")]
+          (println (str "%%%%%%%%%% add " kw " to " parent))
+          {:http-xhrio
+           {:method          :post
+            :cross-origin    true
+            :uri             (str @api-root "/keywords")
+            :params          {:keyword kw :parent parent}
+            :format          (ajax/json-request-format)
+            :response-format (ajax/json-response-format {:keywords? true})
+            :on-success      [:keyword-tree-changed]
+            :on-failure      [:load-fail "{add-to-focused-keyword}"]}
+           :db (-> db
+                   (assoc :loading? true)
+                   (assoc :error (str "Added " kw " to " parent)))
+           :dispatch [:close-popovers]})))))
 
 (rf/reg-event-fx
   :move-focused-keyword
@@ -98,23 +102,26 @@
 (rf/reg-event-fx
   :rename-focused-keyword
   (fn [{:keys [db]} [_ new-name]]
-    (let [api-root (rf/subscribe [:api-root])
-          focus    (rf/subscribe [:keyword-focus])
-          kw       (last @focus)]
-      (println (str "%%%%%%%%%% rename " kw " to " new-name))
-      {:http-xhrio
-       {:method          :patch
-        :cross-origin    true
-        :uri             (str @api-root "/keywords/" (url/url-encode kw))
-        :params          {:name new-name}
-        :format          (ajax/json-request-format)
-        :response-format (ajax/json-response-format {:keywords? true})
-        :on-success      [:simple-response]
-        :on-failure      [:load-fail "rename-focused-keyword"]}
-       :db (-> db
-               (assoc :loading? true)
-               (assoc :error (str "Renamed " kw " to " new-name)))
-       :dispatch [:close-popovers]})))
+    (let [new-name (str/trim (or new-name ""))]
+      (if (str/blank? new-name)
+        {:dispatch [:close-popovers]}
+        (let [api-root (rf/subscribe [:api-root])
+              focus    (rf/subscribe [:keyword-focus])
+              kw       (last @focus)]
+          (println (str "%%%%%%%%%% rename " kw " to " new-name))
+          {:http-xhrio
+           {:method          :patch
+            :cross-origin    true
+            :uri             (str @api-root "/keywords/" (url/url-encode kw))
+            :params          {:name new-name}
+            :format          (ajax/json-request-format)
+            :response-format (ajax/json-response-format {:keywords? true})
+            :on-success      [:simple-response]
+            :on-failure      [:load-fail "rename-focused-keyword"]}
+           :db (-> db
+                   (assoc :loading? true)
+                   (assoc :error (str "Renamed " kw " to " new-name)))
+           :dispatch [:close-popovers]})))))
 
 (rf/reg-event-fx
   :merge-focused-keyword
