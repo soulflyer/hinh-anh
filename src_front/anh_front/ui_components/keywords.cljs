@@ -1,5 +1,6 @@
 (ns anh-front.ui-components.keywords
   (:require [anh-front.helpers                        :as helpers]
+            [anh-front.keys.shortcuts                 :as shortcuts]
             [anh-front.tree.tree                      :as tree]
             [anh-front.ui-components.popover.core     :as pc]
             [anh-front.ui-components.popover.popovers :as popover]
@@ -43,4 +44,5 @@
           (popover/goto-project project)
           (popover/json-export @dive-centre)
           (pc/anchor-icon "zmdi-refresh" #(rf/dispatch [:load-keyword-tree])
-                          "Refresh keyword tree")]]])]))
+                          (shortcuts/with-shortcut "Refresh keyword tree"
+                                                   "Shift+R"))]]])]))

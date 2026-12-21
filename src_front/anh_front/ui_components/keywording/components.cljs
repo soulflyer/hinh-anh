@@ -290,7 +290,7 @@
         background        @(rf/subscribe [:details-background])]
     [:button
      {:type "button"
-      :title "Fill keyword slots from the keywords of the selected photos"
+      :title "Fill keyword slots from the keywords of the selected photos (U)"
       :style {:display    "block"
               :flex       "1 1 auto"
               :min-width  "0px"

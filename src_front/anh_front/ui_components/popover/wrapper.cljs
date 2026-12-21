@@ -1,5 +1,6 @@
 (ns anh-front.ui-components.popover.wrapper
   (:require
+    [anh-front.keys.shortcuts :as shortcuts]
     [anh-front.ui-components.popover.core :as pc]
     [re-com.core :as rc]
     [re-frame.core :as rf]))
@@ -9,7 +10,8 @@
   [rc/popover-anchor-wrapper
    :showing? showing-atom
    :position :above-center
-   :anchor (pc/anchor-icon icon #(swap! showing-atom not) title)
+   :anchor (pc/anchor-icon icon #(swap! showing-atom not)
+                           (shortcuts/popover-tooltip showing-atom title))
    :popover (pc/popover
               title
               [rc/v-box
@@ -28,7 +30,8 @@
     [rc/popover-anchor-wrapper
      :showing? showing-atom
      :position :above-center
-     :anchor (pc/anchor-icon icon #(swap! showing-atom not) title)
+     :anchor (pc/anchor-icon icon #(swap! showing-atom not)
+                           (shortcuts/popover-tooltip showing-atom title))
      :popover (pc/popover
                 title
                 [rc/v-box

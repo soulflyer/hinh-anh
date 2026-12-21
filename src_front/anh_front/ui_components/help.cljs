@@ -17,7 +17,7 @@
         :children
         [[rc/label
           :style {:color @shortcut-highlight}
-          :width "60px"
+          :width "82px"
           :label (:key key-entry)]
          [rc/label
           :size "1"
