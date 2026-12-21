@@ -18,6 +18,36 @@
       (when input
         (.focus input)))))
 
+(def ^:private typeahead-with-enter-commit
+  "Wrap re-com's typeahead so Enter commits free-typed text when no suggestion
+  is highlighted. When a suggestion is active, let the typeahead select it and
+  invoke on-change itself."
+  (reagent/create-class
+    {:component-did-mount
+     (fn [this]
+       (let [node     (reagent/dom-node this)
+             listener (fn [e]
+                        (when (and (= 13 (.-keyCode e))
+                                   (not (.-defaultPrevented e))
+                                   (not (.querySelector node ".rc-typeahead-suggestion.active")))
+                          (.preventDefault e)
+                          (.stopPropagation e)
+                          (let [input          (.querySelector node "input")
+                                [_ _ on-change] (reagent/argv this)]
+                            (when (and input on-change)
+                              (on-change (.-value input))))))]
+         (.addEventListener node "keydown" listener true)))
+     :reagent-render
+     (fn [suggestions on-change]
+       [rc/typeahead
+        :data-source suggestions
+        :change-on-blur? true
+        :style {:padding "0px 5px 0px 5px" :height "1.2em"}
+        :model nil
+        :rigid? false
+        :attr {:id "popover-"}
+        :on-change on-change])}))
+
 (defn- focus-on-mount
   "Render child and focus its input as soon as the popover content mounts."
   [child]
@@ -62,14 +92,7 @@
                   :children [[rc/label
                               :label description]
                              (if suggestions
-                               [rc/typeahead
-                                :data-source suggestions
-                                :change-on-blur? true
-                                :style input-style
-                                :model nil
-                                :rigid? false
-                                :attr {:id "popover-"}
-                                :on-change on-click]
+                               [typeahead-with-enter-commit suggestions on-click]
                                [rc/input-text
                                 :change-on-blur? true
                                 :style input-style

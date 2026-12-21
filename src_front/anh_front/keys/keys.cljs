@@ -17,6 +17,8 @@
     :ctrlKey true}
    {:keyCode (key-codes "p")
     :ctrlKey true}
+   {:keyCode (key-codes "s")
+    :ctrlKey true}
    {:keyCode (key-codes "f1")}])
 
 (def common-keys
