@@ -1,6 +1,9 @@
 (ns anh.core
   (:require
-    [cljs.nodejs :as nodejs]))
+    [anh.snapshot :as snap]
+    [anh.snapshot-plan :as snapshot-plan]
+    [cljs.nodejs :as nodejs]
+    [clojure.string :as str]))
 
 
 (def path (nodejs/require "path"))
@@ -12,6 +15,7 @@
 (def Electron (nodejs/require "electron"))
 (def BrowserWindow (.-BrowserWindow Electron))
 (def crash-reporter (.-crashReporter Electron))
+(def dialog (.-dialog Electron))
 (def app (.-app Electron))
 
 
@@ -27,6 +31,9 @@
 ;; :stopped :starting :ready :failed :stopping
 (def api-state (atom :stopped))
 (def quitting? (atom false))
+(def shutting-down? (atom false))
+(def snapshot-active? (atom false))
+(def snapshot-baseline (atom nil))
 
 
 ;;; ---------------------------------------------------------------------------
@@ -219,19 +226,23 @@
 ;;; Window
 ;;; ---------------------------------------------------------------------------
 
-(defn- loading-page []
-  (str "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
-       "<title>Hình Ảnh</title><style>"
-       "html,body{height:100%;margin:0}"
-       "body{background:#262626;color:#9e9e9e;font-family:sans-serif;"
-       "display:flex;align-items:center;justify-content:center}"
-       "</style></head><body><p>Starting photo-api…</p></body></html>"))
+(defn- loading-page
+  ([] (loading-page "Starting photo-api…"))
+  ([message]
+   (str "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
+        "<title>Hình Ảnh</title><style>"
+        "html,body{height:100%;margin:0}"
+        "body{background:#262626;color:#9e9e9e;font-family:sans-serif;"
+        "display:flex;align-items:center;justify-content:center}"
+        "</style></head><body><p>" message "</p></body></html>")))
 
-(defn- load-loading-page []
-  (when @win
-    (.loadURL @win
-              (str "data:text/html;charset=utf-8,"
-                   (js/encodeURIComponent (loading-page))))))
+(defn- load-loading-page
+  ([] (load-loading-page "Starting photo-api…"))
+  ([message]
+   (when @win
+     (.loadURL @win
+               (str "data:text/html;charset=utf-8,"
+                    (js/encodeURIComponent (loading-page message)))))))
 
 (defn- ui-url []
   (str "file://" (.resolve path (js* "__dirname") "../index.html")))
@@ -249,6 +260,260 @@
 
 
 ;;; ---------------------------------------------------------------------------
+;;; Shared snapshot sync
+;;; ---------------------------------------------------------------------------
+
+(defn- user-data-dir []
+  (.getPath app "userData"))
+
+(defn- app-version []
+  (try
+    (.getVersion app)
+    (catch :default _ "unknown")))
+
+(defn- snapshot-enabled? []
+  (and (snap/enabled?)
+       (not (auto-start-disabled?))))
+
+(defn- show-message! [type message detail buttons]
+  (let [options (clj->js {:type type
+                          :message message
+                          :detail detail
+                          :buttons buttons
+                          :defaultId 0
+                          :noLink true})]
+    (try
+      (if @win
+        (.showMessageBoxSync dialog @win options)
+        (.showMessageBoxSync dialog options))
+      (catch :default _ 0))))
+
+(defn- candidate-description [snapshot]
+  (str (or (:hostname snapshot) "unknown host")
+       " at " (or (:written-at snapshot) "unknown time")
+       "\n  " (or (:path snapshot) "unknown path")))
+
+(defn- show-snapshot-choice! [shared conflicts]
+  (let [shown-conflicts (vec (take 3 conflicts))
+        entries (vec (concat
+                       (when shared
+                         [{:candidate shared
+                           :label "Load synced snapshot"}])
+                       (map-indexed
+                         (fn [i candidate]
+                           {:candidate candidate
+                            :label (str "Load conflict copy " (inc i))})
+                         shown-conflicts)))
+        all-candidates (vec (concat (when shared [shared]) conflicts))
+        buttons (conj (mapv :label entries)
+                      "Keep this computer's database")
+        detail (str "Synced snapshot:\n"
+                    (if shared
+                      (candidate-description shared)
+                      "none")
+                    "\n\nConflict copies:\n"
+                    (if (seq conflicts)
+                      (str/join "\n" (map candidate-description conflicts))
+                      "none")
+                    (when (> (count conflicts) (count shown-conflicts))
+                      (str "\n\n(" (- (count conflicts) (count shown-conflicts))
+                           " more conflict copies are in the folder.)")))
+        options (clj->js {:type "question"
+                          :message "Which database should Hình Ảnh use?"
+                          :detail detail
+                          :buttons (clj->js buttons)
+                          :defaultId 0
+                          :cancelId (count entries)
+                          :noLink true})
+        choice (try
+                 (if @win
+                   (.showMessageBoxSync dialog @win options)
+                   (.showMessageBoxSync dialog options))
+                 (catch :default _ (count entries)))]
+    (if (< choice (count entries))
+      {:action :load
+       :candidate (:candidate (nth entries choice))
+       :acknowledged (mapv :identity all-candidates)}
+      {:action :keep-local
+       :acknowledged (mapv :identity all-candidates)})))
+
+(defn- with-acknowledged [state identities]
+  (update (or state {})
+          :acknowledged
+          (fn [current]
+            (vec (distinct (concat (or current []) (remove nil? identities)))))))
+
+(defn- load-candidate! [user-dir state shared candidate acknowledged]
+  (let [jar (photo-api-jar-path)
+        java (java-bin)]
+    (try
+      (snap/restore! java jar (:path candidate))
+      (let [baseline (:identity shared)
+            new-state (-> (with-acknowledged state acknowledged)
+                          (assoc :last-identity (:identity candidate)
+                                 :last-written-at (:written-at candidate)
+                                 :clean? false
+                                 :keep-local? false
+                                 :baseline-identity baseline))]
+        (reset! snapshot-baseline baseline)
+        (snap/save-state! user-dir new-state)
+        (println (str "Loaded snapshot " (:path candidate)
+                      " from " (or (:hostname candidate) "unknown host"))))
+      (catch :default e
+        (println (str "Snapshot restore failed: " (.-message e)))
+        (show-message! "error"
+                       "Could not load snapshot"
+                       (str (.-message e)
+                            "\n\nThe existing local database was left unchanged.")
+                       ["OK"])
+        (reset! snapshot-baseline nil)
+        (snap/save-state! user-dir
+                          (-> (with-acknowledged state acknowledged)
+                              (assoc :clean? false
+                                     :baseline-identity nil)))))))
+
+(defn- keep-local! [user-dir state shared acknowledged]
+  (reset! snapshot-baseline (:identity shared))
+  (snap/save-state! user-dir
+                    (-> (with-acknowledged state acknowledged)
+                        (assoc :clean? false
+                               :keep-local? (some? shared)
+                               :baseline-identity (:identity shared))))
+  (println "Keeping this machine's database; the shared snapshot was not loaded."))
+
+(defn- start-fresh! [user-dir state acknowledged]
+  (reset! snapshot-baseline nil)
+  (snap/save-state! user-dir
+                    (-> (with-acknowledged state acknowledged)
+                        (assoc :last-identity nil
+                               :last-written-at nil
+                               :clean? false
+                               :keep-local? false
+                               :baseline-identity nil)))
+  (println "Starting with a new local database."))
+
+(defn- prepare-snapshot!
+  "Restore or keep the local database according to the shared snapshot.
+
+  Runs before photo-api starts and while no API is listening on the port, so
+  the live database is safe to replace."
+  []
+  (try
+    (let [user-dir (user-data-dir)
+          jar (photo-api-jar-path)
+          java (java-bin)
+          shared-path (snap/snapshot-path)
+          state (snap/load-state user-dir)
+          {:keys [shared conflicts]} (snap/scan-snapshots java jar shared-path state)
+          decision (snapshot-plan/plan-start
+                     {:local-db? (snap/local-db-exists?)
+                      :shared shared
+                      :conflicts conflicts
+                      :state state})]
+      (case (:action decision)
+        :load
+        (let [candidate (:candidate decision)]
+          (load-candidate! user-dir state shared candidate
+                           [(:identity candidate)]))
+
+        :keep-local
+        (keep-local! user-dir state shared [])
+
+        :start-fresh
+        (start-fresh! user-dir state [])
+
+        :ask
+        (let [choice (show-snapshot-choice! shared conflicts)]
+          (if (= :load (:action choice))
+            (load-candidate! user-dir state shared
+                             (:candidate choice)
+                             (:acknowledged choice))
+            (keep-local! user-dir state shared (:acknowledged choice)))))
+      (reset! snapshot-active? true))
+    (catch :default e
+      (println (str "Snapshot preparation failed: " (.-message e)))
+      (reset! snapshot-active? false)
+      (show-message! "error"
+                     "Snapshot sync disabled"
+                     (str (.-message e)
+                          "\n\nHình Ảnh will continue with the local database, "
+                          "but snapshots will not be loaded or saved this run.")
+                     ["OK"]))))
+
+(defn- save-snapshot!
+  "Save the current local database to the shared snapshot or a conflict copy.
+
+  Called after photo-api has stopped. Always calls `callback`."
+  [callback]
+  (if-not (and @snapshot-active? (snap/enabled?))
+    (callback)
+    (let [user-dir (user-data-dir)
+          jar (photo-api-jar-path)
+          java (java-bin)
+          state (or (snap/load-state user-dir) {})
+          shared-path (snap/snapshot-path)
+          shared (snap/read-shared java jar shared-path)
+          baseline (when-let [id @snapshot-baseline] {:identity id})
+          decision (snapshot-plan/plan-finish {:baseline baseline
+                                               :shared shared})
+          write-shared? (= :write-shared (:action decision))
+          out (if write-shared?
+                shared-path
+                (snap/conflict-path shared-path (snap/hostname)))]
+      (try
+        (let [result (snap/create! java jar out
+                                   {:parent-id @snapshot-baseline
+                                    :hostname (snap/hostname)
+                                    :app-version (app-version)})
+              new-state (-> state
+                            (assoc :last-identity (:identity result)
+                                   :last-written-at (:written-at result)
+                                   :clean? write-shared?
+                                   :keep-local? false
+                                   :baseline-identity (:identity result))
+                            (update :acknowledged
+                                    #(vec (distinct (concat (or % [])
+                                                            [(:identity result)])))))]
+          (snap/save-state! user-dir new-state)
+          (println (str "Saved snapshot to " out))
+          (when-not write-shared?
+            (println (str "Shared snapshot changed during this session; left "
+                          shared-path " untouched."))
+            (show-message! "warning"
+                           "Snapshot conflict"
+                           (str "The synced snapshot changed while Hình Ảnh was open, "
+                                "so it was left untouched.\n\nThis machine's database was "
+                                "saved as:\n" out
+                                "\n\nResolve the two versions with Unison or by choosing "
+                                "one on the next start.")
+                           ["OK"]))
+          (callback))
+        (catch :default e
+          (println (str "Could not save snapshot: " (.-message e)))
+          (snap/save-state! user-dir (assoc state :clean? false))
+          (show-message! "error"
+                         "Could not save snapshot"
+                         (str (.-message e)
+                              "\n\nThe local database is unchanged and will be used "
+                              "again next time.")
+                         ["OK"])
+          (callback))))))
+
+(defn- begin-shutdown! []
+  (when-not @shutting-down?
+    (reset! shutting-down? true)
+    (let [owned? @api-owned?]
+      (stop-api!
+        (fn []
+          (let [finish! (fn []
+                          (reset! quitting? true)
+                          (.quit app))]
+            (if owned?
+              (save-snapshot! finish!)
+              (finish!))))))))
+
+
+;;; ---------------------------------------------------------------------------
 ;;; Startup
 ;;; ---------------------------------------------------------------------------
 
@@ -256,6 +521,48 @@
   (reset! api-state :failed)
   (println (str "photo-api startup failed: " message))
   (on-error message))
+
+(defn- spawn-api-and-wait! [jar on-ready on-error]
+  (let [child (spawn-api jar)]
+    (.on child "error"
+         (fn [err]
+           (when (= :starting @api-state)
+             (fail! on-error
+                    (str "Could not start photo-api: "
+                         (.-message err))))))
+    (.on child "exit"
+         (fn [code signal]
+           (reset! api-process nil)
+           (reset! api-owned? false)
+           (case @api-state
+             :starting
+             (fail! on-error
+                    (str "photo-api exited during startup (code "
+                         code ", signal " signal "). See "
+                         (api-log-path)))
+
+             :ready
+             (do
+               (reset! api-state :failed)
+               (println (str "photo-api stopped unexpectedly (code "
+                             code ", signal " signal ")"))
+               (load-ui (str "photo-api stopped unexpectedly (code "
+                             code ", signal " signal "). See "
+                             (api-log-path))))
+
+             nil)))
+    (poll-healthy
+      (quot api-start-timeout-ms api-poll-interval-ms)
+      (fn []
+        (when (= :starting @api-state)
+          (reset! api-state :ready)
+          (on-ready)))
+      (fn []
+        (when (= :starting @api-state)
+          (fail! on-error
+                 (str "photo-api did not respond within "
+                      (quot api-start-timeout-ms 1000)
+                      " seconds. See " (api-log-path))))))))
 
 (defn start-api!
   "Reuse a healthy photo-api if one is running, otherwise spawn the uberjar and
@@ -270,6 +577,8 @@
           (reset! api-owned? false)
           (reset! api-state :ready)
           (println (str "Using the photo-api already running on port " api-port))
+          (when (snapshot-enabled?)
+            (println "Snapshot sync is disabled while reusing an existing photo-api."))
           (on-ready))
 
         :else
@@ -289,46 +598,12 @@
                          (str "photo-api jar not found at " jar ". Build it with "
                               "`lein uberjar` in the photo-api repository, or set "
                               "PHOTO_API_JAR."))
-                  (let [child (spawn-api jar)]
-                    (.on child "error"
-                         (fn [err]
-                           (when (= :starting @api-state)
-                             (fail! on-error
-                                    (str "Could not start photo-api: "
-                                         (.-message err))))))
-                    (.on child "exit"
-                         (fn [code signal]
-                           (reset! api-process nil)
-                           (reset! api-owned? false)
-                           (case @api-state
-                             :starting
-                             (fail! on-error
-                                    (str "photo-api exited during startup (code "
-                                         code ", signal " signal "). See "
-                                         (api-log-path)))
-
-                             :ready
-                             (do
-                               (reset! api-state :failed)
-                               (println (str "photo-api stopped unexpectedly (code "
-                                             code ", signal " signal ")"))
-                               (load-ui (str "photo-api stopped unexpectedly (code "
-                                             code ", signal " signal "). See "
-                                             (api-log-path))))
-
-                             nil)))
-                    (poll-healthy
-                      (quot api-start-timeout-ms api-poll-interval-ms)
-                      (fn []
-                        (when (= :starting @api-state)
-                          (reset! api-state :ready)
-                          (on-ready)))
-                      (fn []
-                        (when (= :starting @api-state)
-                          (fail! on-error
-                                 (str "photo-api did not respond within "
-                                      (quot api-start-timeout-ms 1000)
-                                      " seconds. See " (api-log-path))))))))))))))))
+                  (do
+                    (when (snapshot-enabled?)
+                      (load-loading-page "Loading snapshot…")
+                      (prepare-snapshot!))
+                    (load-loading-page "Starting photo-api…")
+                    (spawn-api-and-wait! jar on-ready on-error)))))))))))
 
 
 ;;; ---------------------------------------------------------------------------
@@ -358,27 +633,27 @@
                  (.restore @win))
                (.focus @win))))
 
-      ;; window all closed listener
+      ;; Quit when the last window closes on every platform, including
+      ;; macOS. Snapshot rules are based on a clean last-window shutdown.
       (.on app "window-all-closed"
            (fn []
-             (if (not= (.-platform nodejs/process) "darwin")
-               (.quit app))))
+             (.quit app)))
 
-      ;; stop the API we started before quitting
+      ;; Stop the API and save the snapshot before quitting.
       (.on app "before-quit"
            (fn [event]
              (when (and (not @quitting?)
-                        @api-owned?
-                        @api-process)
+                        (or @shutting-down?
+                            (and @api-owned? @api-process)))
                (.preventDefault event)
-               (reset! quitting? true)
-               (stop-api! (fn [] (.quit app))))))
+               (when-not @shutting-down?
+                 (begin-shutdown!)))))
 
       ;; Ctrl-C / kill in development
       (doseq [signal ["SIGINT" "SIGTERM" "SIGHUP"]]
         (.on nodejs/process signal
              (fn []
-               (stop-api! (fn [] (.quit app))))))
+               (begin-shutdown!))))
 
       ;; ready listener
       (.on app "ready"

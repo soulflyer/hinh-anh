@@ -37,7 +37,8 @@
                   "app/dev/js/out_main" "app/dev/js/out_front"
                   "app/prod/js/out_main" "app/prod/js/out_front"
                   "gallery/js/gallery.js" "gallery/js/out_public"]
-  :source-paths ["src_tools" "src_front"]
+  :source-paths ["src_tools" "src_front" "src"]
+  :test-paths ["test"]
   :hooks [leiningen.cljsbuild]
   :aliases
   {"nuke"          ["do"

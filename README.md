@@ -152,6 +152,40 @@ home directory as `~/Pictures/Published/{fullsize,medium,large}`; the API
 database remains `~/Pictures/photos.db`. Generated `build/` and `dist/` output
 is ignored by git.
 
+### Shared database snapshots
+
+On machines using the same synced snapshot folder, Hình Ảnh moves the photo
+database through one shared snapshot instead of syncing the live SQLite file:
+
+    ~/Documents/org-mode/photos-latest.db
+
+The live database stays at `~/Pictures/photos.db`. On startup, before
+`photo-api` is launched, Hình Ảnh restores the shared snapshot when it is new;
+if this machine has unsaved work, conflict copies exist, or the file changed
+unexpectedly, a dialog asks which database to use. On shutdown it stops
+`photo-api` and writes a fresh snapshot atomically.
+
+- `ANH_SNAPSHOT_PATH` overrides the shared snapshot path.
+- `ANH_NO_SNAPSHOT=1` disables loading and saving snapshots.
+- Closing the last window quits the app on every platform, including macOS,
+  so the snapshot is written on every normal quit.
+- Snapshot sync is skipped when `ANH_NO_API=1` or when Hình Ảnh reuses an
+  already-running `photo-api` on port 31001.
+
+Use Unison (or another file syncer) to sync the snapshot file between
+machines. Quit Hình Ảnh on one machine and let the sync finish before opening
+it on the other. If both machines wrote different snapshots, Unison reports a
+conflict; choosing one side discards the other unless Unison backups are
+enabled. Hình Ảnh protects against a subtler case: if the shared snapshot
+changes while this app is open, it leaves the shared file untouched and saves
+this session as `photos-latest.conflict-<hostname>-<timestamp>.db` beside it,
+then asks which copy to use on the next start.
+
+Before restoring, Hình Ảnh keeps the replaced live database as
+`~/Pictures/photos.db.previous`. The snapshot itself is created with
+`VACUUM INTO`, verified with `PRAGMA integrity_check`, and contains metadata
+identifying the writing machine and time.
+
 ### Local and online photos
 
 The "Photo source" preference controls where pictures are read from:
