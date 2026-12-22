@@ -184,7 +184,9 @@
   (let [log (api-log-stream)
         child (.spawn child-process
                       (java-bin)
-                      (clj->js ["-jar" jar "-p" (str api-port)])
+                      (clj->js ["-jar" jar
+                                "-p" (str api-port)
+                                "--database-path" (snap/local-db-path)])
                       (clj->js {:stdio ["ignore" "pipe" "pipe"]
                                 :env   (child-env)}))]
     (.pipe (.-stdout child) log)

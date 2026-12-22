@@ -34,10 +34,11 @@
                    (str "~/" default-snapshot-relative-path))))
 
 (defn local-db-path []
-  (str "~/" default-db-relative-path))
+  (expand-home (or (getenv "ANH_DATABASE_PATH")
+                   (str "~/" default-db-relative-path))))
 
 (defn local-db-exists? []
-  (.existsSync fs (expand-home (local-db-path))))
+  (.existsSync fs (local-db-path)))
 
 (defn state-file-path [user-data-dir]
   (.join path user-data-dir "snapshot-state.json"))
@@ -199,7 +200,7 @@
   [java-bin jar snapshot-file]
   (let [result (run-photo-api! java-bin jar
                                ["restore"
-                                "--db" (expand-home (local-db-path))
+                                "--db" (local-db-path)
                                 "--in" snapshot-file])]
     (when-not (zero? (:status result))
       (throw (ex-info (command-failed result "Could not restore snapshot")
@@ -210,7 +211,7 @@
   "Write a snapshot of the live database to `out-file`."
   [java-bin jar out-file {:keys [parent-id hostname app-version]}]
   (let [args (cond-> ["snapshot"
-                      "--db" (expand-home (local-db-path))
+                      "--db" (local-db-path)
                       "--out" out-file
                       "--hostname" (or hostname "unknown")
                       "--app-version" (or app-version "unknown")]

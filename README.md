@@ -166,6 +166,8 @@ unexpectedly, a dialog asks which database to use. On shutdown it stops
 `photo-api` and writes a fresh snapshot atomically.
 
 - `ANH_SNAPSHOT_PATH` overrides the shared snapshot path.
+- `ANH_DATABASE_PATH` overrides the live database path used for both
+  `photo-api` and snapshot/restore operations.
 - `ANH_NO_SNAPSHOT=1` disables loading and saving snapshots.
 - Closing the last window quits the app on every platform, including macOS,
   so the snapshot is written on every normal quit.
@@ -274,8 +276,17 @@ Hình Ảnh means image in Vietnamese
 ## Development
 
     jack-in-clj&cljs
-    ./node-modules/.bin/electron app/dev --no-sandbox
-    
+    ./node_modules/.bin/electron app/dev --no-sandbox
+
+Launching the app normally uses your real live database at
+`~/Pictures/photos.db` and the shared snapshot at
+`~/Documents/org-mode/photos-latest.db`. To test without touching either:
+
+    ANH_DATABASE_PATH=/tmp/photos-test.db \
+    ANH_SNAPSHOT_PATH=/tmp/photos-test-snapshot.db \
+    PHOTO_API_JAR=/home/iain/Code/Clojure/photo-api/target/uberjar/photo-api.jar \
+    ./node_modules/.bin/electron app/prod --no-sandbox
+
 ## License
 
 Copyright Iain Wood ©2018-2023  FIXME
