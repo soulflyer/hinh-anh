@@ -113,9 +113,10 @@ Build the package on the platform it runs on, then install it like any other
 desktop app.
 
 On Linux, `bin/package-app linux` produces
-`dist/hinh-anh-<version>-x86_64.AppImage` and
-`dist/hinh-anh_<version>_amd64.deb` (architecture matches the build host). To
-install the Debian package:
+`dist/hinh-anh-<version>-<arch>.AppImage` and
+`dist/hinh-anh_<version>_<arch>.deb` for the build host's architecture; for
+x86-64 these are `dist/hinh-anh-<version>-x86_64.AppImage` and
+`dist/hinh-anh_<version>_amd64.deb`. To install the Debian package:
 
         sudo apt install ./dist/hinh-anh_*_amd64.deb
 
@@ -134,18 +135,33 @@ choose **Open**. If macOS still quarantines it, remove the attribute with
 
 ### Building the installers
 
-Prerequisites: the Node dependencies (`npm install`), Leiningen, and a built
-photo-api uberjar (`lein uberjar` in the photo-api repository, or set
-`PHOTO_API_JAR`). Build Linux packages on Linux and the Mac DMG on macOS:
+Prerequisites: Leiningen, Node/npm, and a built `photo-api` uberjar. Build the
+API jar once (or whenever `photo-api` changes):
 
-        bin/package-app linux   # AppImage + .deb in dist/
-        bin/package-app mac     # Apple Silicon DMG in dist/
+        cd ~/Code/Clojure/photo-api
+        lein uberjar
 
-Pass `--skip-ui-build` to reuse existing `app/prod/js/` production bundles.
-The script downloads a Temurin JRE (cached under `build/cache/jre/`) and places
-`photo-api.jar` and the runtime in the app's `resources/`. Packaged builds
-therefore do not need Java or photo-api installed separately; `JAVA_BIN` and
-`PHOTO_API_JAR` can still override them.
+This writes `photo-api/target/uberjar/photo-api.jar`, which `hinh-anh` finds
+by default. Set `PHOTO_API_JAR=/path/to/photo-api.jar` to use a jar elsewhere.
+
+Then build the desktop packages from the `hinh-anh` checkout:
+
+        cd ~/Code/Clojure/hinh-anh
+        npm install
+        lein test
+        bin/package-app
+
+`bin/package-app` defaults to the host platform and can also be given `linux`
+or `mac` explicitly. Linux packages must be built on Linux, and the Apple
+Silicon DMG must be built on macOS. The script builds the production
+ClojureScript bundles, downloads a Temurin JRE (cached under
+`build/cache/jre/`), and places `photo-api.jar` and the runtime in the app's
+`resources/`. Packaged builds therefore do not need Java or photo-api
+installed separately; `JAVA_BIN` and `PHOTO_API_JAR` can still override them.
+
+Pass `--skip-ui-build` to reuse existing `app/prod/js/` production bundles,
+for example after running `lein cljsbuild once prod-main prod-front` or
+`lein rebuild`. Generated `build/` and `dist/` output is ignored by git.
 
 The default local photo folders resolve at runtime from the current user's
 home directory as `~/Pictures/Published/{fullsize,medium,large}`; the API
@@ -275,8 +291,28 @@ Hình Ảnh means image in Vietnamese
  
 ## Development
 
-    jack-in-clj&cljs
-    ./node_modules/.bin/electron app/dev --no-sandbox
+Install the Node dependencies once, run the tests, and build the development
+bundles:
+
+        cd ~/Code/Clojure/hinh-anh
+        npm install
+        lein test
+        lein rebuild-dev
+        ./node_modules/.bin/electron app/dev --no-sandbox
+
+`lein rebuild-dev` regenerates `app/dev/js/main.js`, `app/dev/js/front.js`,
+and the ignored cljsbuild output directories. `externs/main.js` is checked-in
+source. For interactive ClojureScript development, `lein run-figwheel` runs
+Figwheel for `dev-front`.
+
+To build and run the production bundles locally:
+
+        lein rebuild
+        ./node_modules/.bin/electron app/prod --no-sandbox
+
+`lein rebuild` cleans and regenerates both development and production bundles.
+To rebuild only the production bundles needed for packaging, use
+`lein cljsbuild once prod-main prod-front`.
 
 Launching the app normally uses your real live database at
 `~/Pictures/photos.db` and the shared snapshot at
