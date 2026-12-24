@@ -18,7 +18,6 @@
                  [re-pressed "0.3.2"]
                  [reagent "0.9.1"]]
   :plugins      [[lein-cljsbuild "1.1.7"]
-                 [lein-externs "0.1.7"]
                  [lein-shell "0.5.0"]
                  [lein-figwheel "0.5.19" :exclusions [org.clojure/core.cache]]]
   :profiles
@@ -62,11 +61,6 @@
    "build-gallery" ["do"
                     ["cljsbuild" "once" "public"]
                     ["shell" "bin/build-gallery"]]
-   "build-externs" ["do"
-                    ["externs" "dev-main" "app/dev/js/externs.js"]
-                    ["externs" "dev-front" "app/dev/js/externs_front.js"]
-                    ["externs" "prod-main" "app/prod/js/externs.js"]
-                    ["externs" "prod-front" "app/prod/js/externs_front.js"]]
    "run-figwheel"  ["trampoline" "figwheel" "dev-front"]
    "uberapp-osx"   ["shell" "bin/package-app" "mac"]
    "uberapp-linux" ["shell" "bin/package-app" "linux"]}
@@ -78,7 +72,7 @@
                :jar true
                :assert true
                :compiler {:output-to "app/dev/js/main.js"
-                          :externs ["app/dev/js/externs.js"
+                          :externs ["externs/main.js"
                                     "node_modules/closurecompiler-externs/path.js"
                                     "node_modules/closurecompiler-externs/process.js"]
                           :warnings true
@@ -94,7 +88,6 @@
                 :jar true
                 :assert true
                 :compiler {:output-to "app/dev/js/front.js"
-                           :externs ["app/dev/js/externs_front.js"]
                            :warnings true
                            :elide-asserts true
                            :optimizations :none
@@ -114,7 +107,7 @@
                 :jar true
                 :assert true
                 :compiler {:output-to "app/prod/js/main.js"
-                           :externs ["app/prod/js/externs.js"
+                           :externs ["externs/main.js"
                                      "node_modules/closurecompiler-externs/path.js"
                                      "node_modules/closurecompiler-externs/process.js"]
                            :warnings true
@@ -136,7 +129,6 @@
                         :output-wrapper true
                         :elide-asserts true
                         :warnings true
-                        :externs ["app/prod/js/externs_front.js"]
                         :main "anh-public.core"}}
 
     :prod-front {:source-paths ["src_front"]
@@ -144,7 +136,6 @@
                  :jar true
                  :assert true
                  :compiler {:output-to "app/prod/js/front.js"
-                            :externs ["app/prod/js/externs_front.js"]
                             :warnings true
                             :elide-asserts true
                             :output-dir "app/prod/js/out_front"
