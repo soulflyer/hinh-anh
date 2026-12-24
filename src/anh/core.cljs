@@ -44,17 +44,17 @@
   (aget (.-env nodejs/process) k))
 
 (defn photo-api-jar-path
-  "Where to find the photo-api uberjar.
+  "Where to find the photo-api launcher uberjar.
 
   Override with PHOTO_API_JAR. A packaged app expects the jar beside its
-  resources (electron-packager --extra-resource). Development uses the usual
-  build output in the photo-api repository."
+  resources (electron-builder --extra-resource). Development uses the launcher
+  build output in this repository."
   []
   (or (getenv "PHOTO_API_JAR")
       (if (.-isPackaged app)
         (.join path (.-resourcesPath nodejs/process) "photo-api.jar")
-        (.join path (.homedir Os) "Code" "Clojure" "photo-api"
-               "target" "uberjar" "photo-api.jar"))))
+        (.resolve path (js* "__dirname") ".." ".." ".."
+                  "launcher" "target" "uberjar" "photo-api.jar"))))
 
 (defn java-bin []
   (or (getenv "JAVA_BIN")
@@ -598,7 +598,7 @@
                 (if-not (.existsSync fs jar)
                   (fail! on-error
                          (str "photo-api jar not found at " jar ". Build it with "
-                              "`lein uberjar` in the photo-api repository, or set "
+                              "`lein uberjar` in the launcher directory, or set "
                               "PHOTO_API_JAR."))
                   (do
                     (when (snapshot-enabled?)

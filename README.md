@@ -92,9 +92,11 @@ Hinh Anh requires the backend program [photo-api](https://github.com/soulflyer/p
 ### Starting the API
 
 Hình Ảnh starts photo-api itself and stops it on exit, so normal use is a
-single command. The jar is expected at
-`~/Code/Clojure/photo-api/target/uberjar/photo-api.jar`; build it with
-`lein uberjar` in the photo-api repository.
+single command. The launcher jar is expected at
+`launcher/target/uberjar/photo-api.jar`; build it with `lein uberjar` in the
+`launcher` directory. The launcher depends on
+`[com.github.soulflyer/photo-api "0.2.0"]` from Clojars and delegates to
+`photo-api.core/-main`.
 
 - `PHOTO_API_JAR=/path/to/photo-api.jar` overrides the jar location.
 - `JAVA_BIN=/path/to/java` overrides the JVM command.
@@ -135,14 +137,16 @@ choose **Open**. If macOS still quarantines it, remove the attribute with
 
 ### Building the installers
 
-Prerequisites: Leiningen, Node/npm, and a built `photo-api` uberjar. Build the
-API jar once (or whenever `photo-api` changes):
+Prerequisites: Leiningen, Node/npm, and network access to resolve the
+launcher's Clojars dependencies (cached after the first build). Build the
+launcher jar once (or whenever the `photo-api` version changes):
 
-        cd ~/Code/Clojure/photo-api
+        cd ~/Code/Clojure/hinh-anh/launcher
         lein uberjar
 
-This writes `photo-api/target/uberjar/photo-api.jar`, which `hinh-anh` finds
-by default. Set `PHOTO_API_JAR=/path/to/photo-api.jar` to use a jar elsewhere.
+This writes `launcher/target/uberjar/photo-api.jar`, which `hinh-anh` finds by
+default. `bin/package-app` also builds the launcher automatically. Set
+`PHOTO_API_JAR=/path/to/photo-api.jar` to bundle a different jar.
 
 Then build the desktop packages from the `hinh-anh` checkout:
 
@@ -320,7 +324,7 @@ Launching the app normally uses your real live database at
 
     ANH_DATABASE_PATH=/tmp/photos-test.db \
     ANH_SNAPSHOT_PATH=/tmp/photos-test-snapshot.db \
-    PHOTO_API_JAR=/home/iain/Code/Clojure/photo-api/target/uberjar/photo-api.jar \
+    PHOTO_API_JAR=/home/iain/Code/Clojure/hinh-anh/launcher/target/uberjar/photo-api.jar \
     ./node_modules/.bin/electron app/prod --no-sandbox
 
 ## License

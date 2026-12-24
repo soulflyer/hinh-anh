@@ -4,8 +4,9 @@
 # Linux (run on Linux):   AppImage and .deb in dist/
 # macOS (run on macOS):   Apple Silicon DMG in dist/
 #
-# photo-api.jar and a Temurin JRE are bundled into the app's resources, so
-# the installed app does not need a separate Java installation.
+# photo-api.jar (built from the launcher project) and a Temurin JRE are bundled
+# into the app's resources, so the installed app does not need a separate Java
+# installation.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -131,10 +132,15 @@ cp app/prod/js/main.js \
    app/prod/js/jquery.min.js \
    "$STAGE/js/"
 
-JAR="${PHOTO_API_JAR:-$ROOT/../photo-api/target/uberjar/photo-api.jar}"
+JAR="${PHOTO_API_JAR:-}"
+if [ -z "$JAR" ]; then
+  echo "Building photo-api launcher..."
+  (cd "$ROOT/launcher" && lein uberjar)
+  JAR="$ROOT/launcher/target/uberjar/photo-api.jar"
+fi
 if [ ! -f "$JAR" ]; then
   echo "photo-api jar not found at $JAR." >&2
-  echo "Build it with 'lein uberjar' in the photo-api repository, or set PHOTO_API_JAR." >&2
+  echo "Build it with 'lein uberjar' in the launcher directory, or set PHOTO_API_JAR." >&2
   exit 1
 fi
 cp "$JAR" "$EXTRA/photo-api.jar"
