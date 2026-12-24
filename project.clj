@@ -32,8 +32,8 @@
     :repl-options
     {:nrepl-middleware [cider.piggieback/wrap-cljs-repl]}}}
   :clean-targets [:target-path "tmp"
-                  "app/dev/js/cljsbuild-main.js" "app/dev/js/front.js"
-                  "app/prod/js/cljsbuild-main.js" "app/prod/js/front.js"
+                  "app/dev/js/main.js" "app/dev/js/front.js"
+                  "app/prod/js/main.js" "app/prod/js/front.js"
                   "app/dev/js/out_main" "app/dev/js/out_front"
                   "app/prod/js/out_main" "app/prod/js/out_front"
                   "gallery/js/gallery.js" "gallery/js/out_public"]
@@ -77,7 +77,7 @@
                :incremental true
                :jar true
                :assert true
-               :compiler {:output-to "app/dev/js/cljsbuild-main.js"
+               :compiler {:output-to "app/dev/js/main.js"
                           :externs ["app/dev/js/externs.js"
                                     "node_modules/closurecompiler-externs/path.js"
                                     "node_modules/closurecompiler-externs/process.js"]
@@ -113,7 +113,7 @@
                 :incremental true
                 :jar true
                 :assert true
-                :compiler {:output-to "app/prod/js/cljsbuild-main.js"
+                :compiler {:output-to "app/prod/js/main.js"
                            :externs ["app/prod/js/externs.js"
                                      "node_modules/closurecompiler-externs/path.js"
                                      "node_modules/closurecompiler-externs/process.js"]

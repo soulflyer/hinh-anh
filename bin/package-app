@@ -108,7 +108,6 @@ for required in \
   app/prod/preload.js \
   app/prod/index.html \
   app/prod/js/main.js \
-  app/prod/js/cljsbuild-main.js \
   app/prod/js/front.js \
   app/prod/js/jquery.min.js; do
   if [ ! -f "$required" ]; then
@@ -128,7 +127,6 @@ cp app/prod/package.json app/prod/preload.js "$STAGE/"
 cp -L app/prod/index.html "$STAGE/index.html"
 cp -RL app/prod/css app/prod/fonts "$STAGE/"
 cp app/prod/js/main.js \
-   app/prod/js/cljsbuild-main.js \
    app/prod/js/front.js \
    app/prod/js/jquery.min.js \
    "$STAGE/js/"
