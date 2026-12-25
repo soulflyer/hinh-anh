@@ -167,10 +167,36 @@ Pass `--skip-ui-build` to reuse existing `app/prod/js/` production bundles,
 for example after running `lein cljsbuild once prod-main prod-front` or
 `lein rebuild`. Generated `build/` and `dist/` output is ignored by git.
 
+### Publishing a release
+
+For a GitHub release, set the release version in `project.clj` (removing any
+`-SNAPSHOT` suffix), run the tests, and commit and tag the release. Build the
+Linux packages on Linux and the Apple Silicon DMG on macOS:
+
+        # Linux
+        bin/package-app linux
+        # dist/hinh-anh-<version>-x86_64.AppImage
+        # dist/hinh-anh_<version>_amd64.deb
+
+        # macOS (Apple Silicon)
+        bin/package-app mac
+        # dist/hinh-anh-<version>-arm64.dmg
+
+Attach the artifacts to a GitHub Release, for example:
+
+        gh release create v<version> \
+          dist/hinh-anh-<version>-x86_64.AppImage \
+          dist/hinh-anh_<version>_amd64.deb \
+          dist/hinh-anh-<version>-arm64.dmg \
+          --title "Hình Ảnh <version>" --notes "Release <version>"
+
+Each installer contains the launcher-based `photo-api.jar` and its own Java
+runtime, so users do not need Java or a separate `photo-api` installation.
+The Apple Silicon DMG must be built on macOS; Linux cannot cross-build it.
+
 The default local photo folders resolve at runtime from the current user's
 home directory as `~/Pictures/Published/{fullsize,medium,large}`; the API
-database remains `~/Pictures/photos.db`. Generated `build/` and `dist/` output
-is ignored by git.
+database remains `~/Pictures/photos.db`.
 
 ### Shared database snapshots
 
@@ -295,14 +321,19 @@ Hình Ảnh means image in Vietnamese
  
 ## Development
 
-Install the Node dependencies once, run the tests, and build the development
-bundles:
+Install the Node dependencies once, build the photo-api launcher, run the
+tests, and build the development bundles:
 
         cd ~/Code/Clojure/hinh-anh
         npm install
+        cd launcher && lein uberjar && cd ..
         lein test
         lein rebuild-dev
         ./node_modules/.bin/electron app/dev --no-sandbox
+
+The launcher resolves `photo-api` from Clojars and writes
+`launcher/target/uberjar/photo-api.jar`, which the app uses by default in
+development.
 
 `lein rebuild-dev` regenerates `app/dev/js/main.js`, `app/dev/js/front.js`,
 and the ignored cljsbuild output directories. `externs/main.js` is checked-in
