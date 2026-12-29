@@ -44,8 +44,11 @@
 (rf/reg-event-fx
   :set-left-panel
   (fn [{:keys [db]} [_ new-panel]]
-    {:db (assoc db :left-panel-display new-panel)
-     :dispatch [:set-keys-for :left]}))
+    (let [move-focus? (= :pictures (:panel-focus db))]
+      (cond-> {:db (cond-> (assoc db :left-panel-display new-panel)
+                     move-focus? (assoc :panel-focus :left))
+               :dispatch [:set-keys-for :left]}
+        move-focus? (assoc :set-html-focus "panel-1")))))
 
 (rf/reg-event-fx
   :rotate-left-panel
