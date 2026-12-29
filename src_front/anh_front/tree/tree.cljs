@@ -109,7 +109,7 @@
 
 (def ^:private status-colours
   {:none "#d32f2f"
-   :some "#c99924"
+   :some "rgb(148, 109, 26)"
    :all  "#2e7d32"})
 
 (defn- status-dot
