@@ -11,9 +11,9 @@
   (let [preferences   @(rf/subscribe [:preferences])
         read-only?    @(rf/subscribe [:read-only?])
         path          (when (seq pic) (help/image-path pic))
-        local-src     (when path (images/local-candidate preferences :single path))
-        local-exists? (if local-src
-                        @(rf/subscribe [:local-image-exists? local-src])
+        local-file    (when path (images/local-candidate-path preferences :single path))
+        local-exists? (if local-file
+                        @(rf/subscribe [:local-image-exists? local-file])
                         false)
         choice        (when path
                         (images/image-choice preferences local-exists? :single path))

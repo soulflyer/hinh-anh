@@ -18,7 +18,7 @@
   [preferences image-path]
   (keep (fn [key]
           (when-let [directory (get preferences key)]
-            (images/local-url directory image-path)))
+            (images/local-path directory image-path)))
         local-directory-keys))
 
 (defn- check-availability

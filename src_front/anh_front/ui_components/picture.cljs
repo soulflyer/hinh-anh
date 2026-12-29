@@ -11,9 +11,9 @@
   [pic]
   (let [preferences   @(rf/subscribe [:preferences])
         path          (when (seq pic) (helpers/image-path pic))
-        local-src     (when path (images/local-candidate preferences :grid path))
-        local-exists? (if local-src
-                        @(rf/subscribe [:local-image-exists? local-src])
+        local-file    (when path (images/local-candidate-path preferences :grid path))
+        local-exists? (if local-file
+                        @(rf/subscribe [:local-image-exists? local-file])
                         false)
         choice        (when path
                         (images/image-choice preferences local-exists? :grid path))
