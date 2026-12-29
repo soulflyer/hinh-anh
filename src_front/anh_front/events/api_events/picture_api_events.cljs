@@ -9,7 +9,8 @@
     (let [project-vector (rf/subscribe [:displayed-project])
           left-panel     (rf/subscribe [:displaying])
           kw-focus       (rf/subscribe [:keyword-focus])]
-      {:dispatch (case @left-panel
-                   :projects [:load-pictures-for-project @project-vector]
-                   :keywords [:load-all-keyword-pics (last @kw-focus)]
-                   [:say-hello "not refreshing pics"])})))
+      {:dispatch-n [(case @left-panel
+                      :projects [:load-pictures-for-project @project-vector]
+                      :keywords [:load-all-keyword-pics (last @kw-focus)]
+                      [:say-hello "not refreshing pics"])
+                    [:refresh-project-keyword-status]]})))

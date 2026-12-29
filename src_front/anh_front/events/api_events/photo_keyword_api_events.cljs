@@ -20,7 +20,8 @@
                   "Keywords"]
                  ;; TODO This is a bit hacky. Would be nice if the new ones stayed at the end.
                  #(sort (vec (set (conj % kw)))) db)
-               (assoc :loading? false))})))
+               (assoc :loading? false))
+       :dispatch [:refresh-project-keyword-status]})))
 
 (rf/reg-event-fx
   :add-keyword-to-photo
@@ -91,4 +92,5 @@
                   "Keywords"]
                  #(remove #{kw} %)
                  db)
-               (assoc :loading? false))})))
+               (assoc :loading? false))
+       :dispatch [:refresh-project-keyword-status]})))

@@ -50,6 +50,13 @@
     (:view-fullsize preferences)))
 
 (rf/reg-sub
+  :show-project-keyword-status
+  (fn [_ _]
+    (rf/subscribe [:preferences]))
+  (fn [preferences _]
+    (boolean (:show-project-keyword-status preferences))))
+
+(rf/reg-sub
   :last-project
   (fn [_ _]
     (rf/subscribe [:preferences]))

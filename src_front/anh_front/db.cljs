@@ -47,12 +47,17 @@
    ;; :keyword-merge-button-show false
    :picture-filter-stars   0
 
+   :project-keyword-status            {}
+   :project-keyword-status-loading?   false
+   :project-keyword-status-request-id 0
+
    :preferences
    {:api-root              ""
     :image-source          :local
     :remote-photos-root    "https://soulflyer.co.uk/photos"
     :remote-grid-size      :small
     :show-empty-exif       false
+    :show-project-keyword-status false
     :last-project          []
     :screen-split          15
     :help-split            90

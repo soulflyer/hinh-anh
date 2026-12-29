@@ -4,6 +4,15 @@
   from photo-api not the internal representation of the projects tree
   which can be found in another namespace: anh-front.tree")
 
+(defn keyword-status
+  "Classify a project's keyword coverage as :none, :some or :all."
+  [total keyworded]
+  (cond
+    (or (nil? total) (<= total 0)) nil
+    (or (nil? keyworded) (<= keyworded 0)) :none
+    (>= keyworded total) :all
+    :else :some))
+
 (def yrstr
   {"years" [{"year" "1998"
              "months" [{"month" "01"

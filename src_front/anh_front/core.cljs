@@ -10,6 +10,7 @@
     [anh-front.events.api-events.photo-keyword-api-events :as photo-keyword-api-events]
     [anh-front.events.api-events.picture-api-events       :as picture-api-events]
     [anh-front.events.api-events.project-api-events       :as project-api-events]
+    [anh-front.events.api-events.project-keyword-status-api-events :as project-keyword-status-api-events]
     [anh-front.events.api-events.project-pics-api-events  :as project-pics-api-events]
     [anh-front.events.api-events.write-api-events         :as write-api-events]
     [anh-front.events.events                              :as events]
@@ -81,7 +82,9 @@
       (rf/dispatch [:open-last-visited-project])
       (rf/dispatch [:load-keyword-tree])
       (rf/dispatch [:load-keyword-list])
-      (rf/dispatch [:load-keywording-sets])))
+      (rf/dispatch [:load-keywording-sets])
+      (when @(rf/subscribe [:show-project-keyword-status])
+        (rf/dispatch [:refresh-project-keyword-status]))))
   (mount-root))
 
 (defn ^:export speak

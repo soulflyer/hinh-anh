@@ -12,7 +12,16 @@
              (assoc :loading? false)
              (assoc :error response))
      :dispatch-n [[:load-keyword-list]
-                  [:load-keyword-tree]]}))
+                  [:load-keyword-tree]
+                  [:refresh-project-keyword-status]]}))
+
+(rf/reg-event-fx
+  :keyword-edit-complete
+  (fn [{:keys [db]} [_ response]]
+    {:db (-> db
+             (assoc :loading? false)
+             (assoc :error response))
+     :dispatch [:refresh-project-keyword-status]}))
 
 (rf/reg-event-fx
   :set-sample
@@ -116,7 +125,7 @@
             :params          {:name new-name}
             :format          (ajax/json-request-format)
             :response-format (ajax/json-response-format {:keywords? true})
-            :on-success      [:simple-response]
+            :on-success      [:keyword-edit-complete]
             :on-failure      [:load-fail "rename-focused-keyword"]}
            :db (-> db
                    (assoc :loading? true)
@@ -137,7 +146,7 @@
         :params          {:keep merge-with}
         :format          (ajax/json-request-format)
         :response-format (ajax/json-response-format {:keywords? true})
-        :on-success      [:say-hello (str kw "-" merge-with)]
+        :on-success      [:keyword-edit-complete (str kw "-" merge-with)]
         :on-failure      [:load-fail "merge-focused-keyword"]}
        :db (-> db
                (assoc :loading? true)
@@ -155,7 +164,7 @@
         :uri             (str @api-root "/keywords/missing")
         :format          (ajax/json-request-format)
         :response-format (ajax/json-response-format {:keywords? true})
-        :on-success      [:simple-response]
+        :on-success      [:keyword-edit-complete]
         :on-failure      [:load-fail "add-missing-keywords"]}
        :dispatch [:close-popovers]})))
 
@@ -170,6 +179,6 @@
         :uri             (str @api-root "/keywords/unused")
         :format          (ajax/json-request-format)
         :response-format (ajax/json-response-format {:keywords? true})
-        :on-success      [:simple-response]
+        :on-success      [:keyword-edit-complete]
         :on-failure      [:load-fail "delete-unused-keywords"]}
        :dispatch [:close-popovers]})))

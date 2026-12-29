@@ -107,39 +107,66 @@
     (rf/dispatch [:save-selected tree-name path])
     (rf/dispatch [hook])))
 
+(def ^:private status-colours
+  {:none "#d32f2f"
+   :some "#ef6c00"
+   :all  "#2e7d32"})
+
+(defn- status-dot
+  [{:keys [status total keyworded]}]
+  (when-let [colour (get status-colours status)]
+    (let [text (str "Keywords: " keyworded " of " total " photos")]
+      [:span {:role       "img"
+              :aria-label text
+              :title      text
+              :style      {:display         "inline-block"
+                           :width           "8px"
+                           :height          "8px"
+                           :margin          "5px 0px 0px 5px"
+                           :border-radius   "50%"
+                           :background      colour
+                           :flex-shrink     0}}])))
+
 (defn node
-  "A tree node built using a :li. Takes a vector representing the path from the root of the tree"
-  [tree tree-name path hook]
-  (let [expanded  (expanded? tree path)
-        label     (last path)
-        path-str  (reduce str (interpose "-" path))
-        ch        (children tree path)
-        children? (< 0 (count ch))]
-    ^{:key path-str}
-    [:li {:style {:list-style "none"} :id path-str}
-     [re-com/v-box
-      ;; TODO change this to check for a user defined sub and use that to set the highlight.
-      ;; or maybe just have the border colour info here not in a css file? That might lose
-      ;; the ability to have a different highlight when the focus is elsewhere.
-      :class (if (= path (drop-root (:focus tree)))
-               "selected-tree-entry"
-               "tree-entry")
-      :style {:overflow "hidden"}
-      :children
-      [[re-com/h-box
-        :children [[re-com/box
-                    :style {:width     "10px"
-                            :padding   "6px 0px 0px 2px"
-                            :font-size "0.5em"}
-                    :child (if children?
-                             (if expanded
-                               helpers/down-triangle
-                               helpers/right-triangle)
-                             "")]
-                   [re-com/label
-                    :label label
-                    :on-click (toggle-expand tree-name path hook)]]]
-       (if (and expanded (< 0 (count ch)))
-         (into [:ul {:style {:padding-left "0.2em"}}]
-               (for [child ch]
-                 (node tree tree-name (conj path (:name child)) hook))))]]]))
+  "A tree node built using a :li. Takes a vector representing the path from the
+  root of the tree. The optional status map is keyed by [year month project]
+  and adds a keyword-status indicator to project rows."
+  ([tree tree-name path hook]
+   (node tree tree-name path hook nil))
+  ([tree tree-name path hook statuses]
+   (let [expanded  (expanded? tree path)
+         label     (last path)
+         path-str  (reduce str (interpose "-" path))
+         ch        (children tree path)
+         children? (< 0 (count ch))
+         status    (when (and statuses (= 3 (count path)))
+                     (get statuses (vec path)))]
+     ^{:key path-str}
+     [:li {:style {:list-style "none"} :id path-str}
+      [re-com/v-box
+       ;; TODO change this to check for a user defined sub and use that to set the highlight.
+       ;; or maybe just have the border colour info here not in a css file? That might lose
+       ;; the ability to have a different highlight when the focus is elsewhere.
+       :class (if (= path (drop-root (:focus tree)))
+                "selected-tree-entry"
+                "tree-entry")
+       :style {:overflow "hidden"}
+       :children
+       [[re-com/h-box
+         :children [[re-com/box
+                     :style {:width     "10px"
+                             :padding   "6px 0px 0px 2px"
+                             :font-size "0.5em"}
+                     :child (if children?
+                              (if expanded
+                                helpers/down-triangle
+                                helpers/right-triangle)
+                              "")]
+                    [re-com/label
+                     :label label
+                     :on-click (toggle-expand tree-name path hook)]
+                    (status-dot status)]]
+        (if (and expanded (< 0 (count ch)))
+          (into [:ul {:style {:padding-left "0.2em"}}]
+                (for [child ch]
+                  (node tree tree-name (conj path (:name child)) hook statuses))))]]])))

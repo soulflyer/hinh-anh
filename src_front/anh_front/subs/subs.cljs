@@ -140,6 +140,16 @@
     (:displayed-project db)))
 
 (rf/reg-sub
+  :project-keyword-status
+  (fn [db _]
+    (or (:project-keyword-status db) {})))
+
+(rf/reg-sub
+  :project-keyword-status-loading?
+  (fn [db _]
+    (boolean (:project-keyword-status-loading? db))))
+
+(rf/reg-sub
   :keywording-edit-mode?
   (fn [db _]
     (:keywording-edit-mode? db)))
