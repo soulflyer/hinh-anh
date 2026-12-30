@@ -43,11 +43,29 @@ p {
 
 .rc-typeahead-suggestions-container {
     position: relative;
+    max-height: 220px;
+    overflow-y: auto;
 }
 
 .rc-typeahead-suggestion {
     height: 1.3em;
     padding: 0px;
+}
+
+.rc-typeahead-suggestion.active {
+    background-color: #2953d0;
+    color: #ffffff;
+}
+
+.keyword-slot-suggestions::-webkit-scrollbar,
+.rc-typeahead-suggestions-container::-webkit-scrollbar {
+    width: 8px;
+}
+
+.keyword-slot-suggestions::-webkit-scrollbar-thumb,
+.rc-typeahead-suggestions-container::-webkit-scrollbar-thumb {
+    background: #999;
+    border-radius: 4px;
 }
 
 .popover-title {

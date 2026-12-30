@@ -5,9 +5,8 @@
   [s]
   (let [names (rf/subscribe [:keyword-list])]
     (into []
-          (take 20
-                (for [n @names :when (re-find (re-pattern (str "(?i)" s)) n)]
-                  n)))))
+          (for [n @names :when (re-find (re-pattern (str "(?i)" s)) n)]
+            n))))
 
 (defn dive-centres
   []
@@ -17,9 +16,8 @@
   [s]
   (let [names (rf/subscribe [:keywording-set-names])]
     (into []
-          (take 10
-                (for [n @names :when (re-find (re-pattern (str "(?i)" s)) n)]
-                  n)))))
+          (for [n @names :when (re-find (re-pattern (str "(?i)" s)) n)]
+            n))))
 
 (comment
   @(rf/subscribe [:keywording-set-names])

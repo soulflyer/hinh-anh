@@ -75,8 +75,12 @@
                        (or (str/blank? query)
                            (str/includes? (str/lower-case %) query))))
          distinct
-         (take 20)
          vec)))
+
+(defn- scroll-option-into-view!
+  [list-id pos]
+  (when-let [node (.getElementById js/document (str list-id "-option-" pos))]
+    (.scrollIntoView node #js {:block "nearest"})))
 
 (defn- keyword-slot-input
   [index keyword slot-count]
@@ -124,16 +128,19 @@
                                  (when-let [target (js/document.getElementById
                                                     (str "keyword-slot-input-" target-index))]
                                    (.focus target)))))
+            list-id        (str "keyword-slot-suggestions-" index)
             select-item    (fn [suggestions direction]
-                             (let [n       (count suggestions)
-                                   current (when (and (some? @selected)
-                                                      (< @selected n))
-                                             @selected)]
-                               (reset! selected
-                                       (if (nil? current)
-                                         (if (neg? direction) (dec n) 0)
-                                         (mod (+ current direction) n)))))
-            list-id        (str "keyword-slot-suggestions-" index)]
+                             (let [n          (count suggestions)
+                                   current    (when (and (some? @selected)
+                                                         (< @selected n))
+                                                @selected)
+                                   next-index (if (nil? current)
+                                                (if (neg? direction) (dec n) 0)
+                                                (mod (+ current direction) n))]
+                               (reset! selected next-index)
+                               (js/setTimeout
+                                 #(scroll-option-into-view! list-id next-index)
+                                 0)))]
         [:span {:class "keyword-slot-input-wrap"
                 :style {:position "relative"
                         :flex     "1 1 auto"

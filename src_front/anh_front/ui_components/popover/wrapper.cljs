@@ -18,10 +18,24 @@
       (when input
         (.focus input)))))
 
+(defn- scroll-active-suggestion!
+  [node]
+  (when-let [active (.querySelector node ".rc-typeahead-suggestion.active")]
+    (.scrollIntoView active #js {:block "nearest"})))
+
+(defn- commit-when-app-focused
+  "Ignore blur commits when the application window itself has lost focus,
+  so switching to another window leaves the popover open."
+  [on-change]
+  (fn [value]
+    (when (.hasFocus js/document)
+      (on-change value))))
+
 (def ^:private typeahead-with-enter-commit
   "Wrap re-com's typeahead so Enter commits free-typed text when no suggestion
-  is highlighted. When a suggestion is active, let the typeahead select it and
-  invoke on-change itself."
+  is highlighted, and keep the active suggestion visible while navigating.
+  When a suggestion is active, let the typeahead select it and invoke
+  on-change itself."
   (reagent/create-class
     {:component-did-mount
      (fn [this]
@@ -35,7 +49,11 @@
                           (let [input          (.querySelector node "input")
                                 [_ _ on-change] (reagent/argv this)]
                             (when (and input on-change)
-                              (on-change (.-value input))))))]
+                              (on-change (.-value input)))))
+                        (when (or (= 38 (.-keyCode e)) (= 40 (.-keyCode e)))
+                          (js/setTimeout
+                            #(scroll-active-suggestion! node)
+                            0)))]
          (.addEventListener node "keydown" listener true)))
      :reagent-render
      (fn [suggestions on-change]
@@ -79,7 +97,8 @@
   [showing-atom icon title description suggestions on-click]
   (let [background (rf/subscribe [:details-textbox-background])
         input-style {:padding "0px 5px 0px 5px"
-                     :height "1.2em"}]
+                     :height "1.2em"}
+        commit (commit-when-app-focused on-click)]
     [rc/popover-anchor-wrapper
      :showing? showing-atom
      :position :above-center
@@ -92,9 +111,9 @@
                   :children [[rc/label
                               :label description]
                              (if suggestions
-                               [typeahead-with-enter-commit suggestions on-click]
+                               [typeahead-with-enter-commit suggestions commit]
                                [rc/input-text
                                 :change-on-blur? true
                                 :style input-style
                                 :attr {:id "popover-"}
-                                :on-change on-click])]]])]))
+                                :on-change commit])]]])]))
