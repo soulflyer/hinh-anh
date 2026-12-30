@@ -101,7 +101,7 @@
         :params          {:parent new-parent}
         :format          (ajax/json-request-format)
         :response-format (ajax/json-response-format {:keywords? true})
-        :on-success      [:simple-response]
+        :on-success      [:keyword-tree-changed]
         :on-failure      [:load-fail "move-focused-keyword"]}
        :db (-> db
                (assoc :loading? true)

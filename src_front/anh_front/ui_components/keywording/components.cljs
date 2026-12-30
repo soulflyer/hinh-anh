@@ -440,7 +440,7 @@
        "Saving…"]
 
       (not (str/blank? message))
-      [:p {:style {:color "#bfe6bf" :font-size "0.75em" :margin "2px 0px"}}
+      [:p {:style {:font-size "0.75em" :margin "2px 0px"}}
        message]
 
       :else nil)))

@@ -44,10 +44,15 @@
 (rf/reg-event-fx
   :set-left-panel
   (fn [{:keys [db]} [_ new-panel]]
-    (let [move-focus? (= :pictures (:panel-focus db))]
+    (let [move-focus?   (= :pictures (:panel-focus db))
+          project-path  (get-in db [:project-tree :focus])
+          load-project? (and (= :projects new-panel)
+                             (= 3 (count project-path)))]
       (cond-> {:db (cond-> (assoc db :left-panel-display new-panel)
                      move-focus? (assoc :panel-focus :left))
-               :dispatch [:set-keys-for :left]}
+               :dispatch-n (cond-> [[:set-keys-for :left]]
+                             load-project?
+                             (conj [:load-pictures-for-project project-path]))}
         move-focus? (assoc :set-html-focus "panel-1")))))
 
 (rf/reg-event-fx
